@@ -51,6 +51,12 @@ function SidebarIcon({ name }: { name: string }) {
           <path strokeLinecap="round" strokeLinejoin="round" d="M9 14l2 2 4-4m5 2a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
       );
+    case "tenants":
+      return (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l9-9 9 9M5 10v10a1 1 0 001 1h4v-6h4v6h4a1 1 0 001-1V10" />
+        </svg>
+      );
     case "field":
       return (
         <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -76,6 +82,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const isReports = pathname === "/dashboard/reports";
   const isReconciliation = pathname === "/dashboard/financial-reconciliation";
   const isInvoices = pathname?.startsWith("/dashboard/invoices") ?? false;
+  const isTenants = pathname?.startsWith("/dashboard/tenants") ?? false;
 
   useEffect(() => {
     const supabase = createClient();
@@ -98,6 +105,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const navItems = [
     { href: "/dashboard", label: "Insight", icon: "insight", active: isDashboard },
     { href: "/dashboard/customers", label: "Customers", icon: "customers", active: isCustomers },
+    { href: "/dashboard/tenants", label: "Tenants", icon: "tenants", active: isTenants },
     { href: "/dashboard/reports", label: "Reports", icon: "properties", active: isReports },
     {
       href: "/dashboard/financial-reconciliation",
@@ -248,6 +256,16 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                 }
               >
                 Customers
+              </Link>
+              <Link
+                href="/dashboard/tenants"
+                className={
+                  isTenants
+                    ? "text-violet-700"
+                    : "hover:text-stone-900"
+                }
+              >
+                Tenants
               </Link>
               <Link
                 href="/dashboard/reports"

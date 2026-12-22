@@ -15,6 +15,7 @@ import { computeLifecycleStage } from "@/lib/lifecycle-stage";
  import { resolveTierPriceForCity } from "@/lib/subscription-tier-pricing";
  import AddPropertyTransactionForm from "./AddPropertyTransactionForm";
  import PropertyOpsStrip from "@/components/dashboard/PropertyOpsStrip";
+ import DocumentShareToggles from "@/components/dashboard/DocumentShareToggles";
 
  type Customer = {
    id: string;
@@ -84,6 +85,9 @@ import { computeLifecycleStage } from "@/lib/lifecycle-stage";
    file_size: number | null;
    content_type: string | null;
    created_at: string | null;
+   visible_to_owner?: boolean;
+   visible_to_tenant?: boolean;
+   tenancy_id?: string | null;
  };
 
 type CustomerNote = {
@@ -425,7 +429,7 @@ function joinName(title: string, first: string, last: string): string {
         if (propIds.length > 0) {
           const { data: docsData } = await supabase
             .from("property_documents")
-            .select("id, customer_property_id, file_name, storage_path, file_size, content_type, created_at")
+            .select("id, customer_property_id, file_name, storage_path, file_size, content_type, created_at, visible_to_owner, visible_to_tenant, tenancy_id")
             .in("customer_property_id", propIds)
             .order("created_at", { ascending: false });
           if (docsData) {
@@ -920,7 +924,7 @@ function joinName(title: string, first: string, last: string): string {
          file_size: file.size,
          content_type: file.type || null,
        })
-       .select("id, customer_property_id, file_name, storage_path, file_size, content_type, created_at")
+       .select("id, customer_property_id, file_name, storage_path, file_size, content_type, created_at, visible_to_owner, visible_to_tenant, tenancy_id")
        .single();
      setDocumentUploadingPropertyId(null);
      if (insertError) {
@@ -2269,7 +2273,8 @@ function joinName(title: string, first: string, last: string): string {
                            )}
                            <ul className="text-xs text-stone-700 space-y-1 mb-2">
                              {(documentsByPropertyId[prop.id] ?? []).map((doc) => (
-                               <li key={doc.id} className="flex items-center gap-2 flex-wrap">
+                               <li key={doc.id} className="flex flex-col gap-1 rounded-lg border border-stone-100 px-2 py-2">
+                                 <div className="flex items-center gap-2 flex-wrap">
                                  <span className="truncate flex-1 min-w-0">{doc.file_name}</span>
                                  <button
                                    type="button"
@@ -2285,6 +2290,22 @@ function joinName(title: string, first: string, last: string): string {
                                  >
                                    Delete
                                  </button>
+                                 </div>
+                                 <DocumentShareToggles
+                                   documentId={doc.id}
+                                   visibleToOwner={Boolean(doc.visible_to_owner)}
+                                   visibleToTenant={Boolean(doc.visible_to_tenant)}
+                                   tenancyId={doc.tenancy_id}
+                                   disabled={Boolean(customer?.archived_at)}
+                                   onUpdated={(next) => {
+                                     setDocumentsByPropertyId((prev) => ({
+                                       ...prev,
+                                       [prop.id]: (prev[prop.id] ?? []).map((item) =>
+                                         item.id === doc.id ? { ...item, ...next } : item,
+                                       ),
+                                     }));
+                                   }}
+                                 />
                                </li>
                              ))}
                              {(documentsByPropertyId[prop.id] ?? []).length === 0 && (
