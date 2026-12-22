@@ -17,7 +17,8 @@ import {
   type TaskType,
 } from "@/lib/field/constants";
 import { formatIst } from "@/lib/field/dates";
-import { occupancyBadge, propertyPrimaryLabel, propertySecondaryLine } from "@/lib/field/property-label";
+import PropertyIdentity from "@/components/field/PropertyIdentity";
+import { propertyPrimaryLabel } from "@/lib/field/property-label";
 
 type Session = { isOps: boolean };
 type TaskRow = {
@@ -32,6 +33,7 @@ type TaskRow = {
   internal_notes: string | null;
   owner_visible_summary: string | null;
   owner_name: string | null;
+  tenant_name?: string | null;
   assignee_name: string;
   photo_count: number;
   property: {
@@ -335,7 +337,7 @@ export default function FieldTasksPage() {
         <div className="space-y-3">
           {visibleTasks.map((task) => {
             const property = task.property
-              ? { ...task.property, owner_name: task.owner_name }
+              ? { ...task.property, owner_name: task.owner_name, tenant_name: task.tenant_name }
               : null;
             return (
               <Link key={task.id} href={`/field/tasks/${task.id}`} className="block min-w-0 rounded-2xl border border-slate-200 bg-white p-4">
@@ -344,17 +346,7 @@ export default function FieldTasksPage() {
                   {task.overdue ? " · overdue" : ""}
                 </p>
                 <h2 className="mt-1 break-words font-semibold">{task.title}</h2>
-                <p className="mt-1 break-words text-sm text-slate-600">
-                  {property ? propertyPrimaryLabel(property) : "No property"}
-                  {property ? ` · ${propertySecondaryLine(property)}` : ""}
-                </p>
-                {property ? (
-                  <p className="mt-1">
-                    <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${occupancyBadge(property).startsWith("Vacant") ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900"}`}>
-                      {occupancyBadge(property)}
-                    </span>
-                  </p>
-                ) : null}
+                {property ? <div className="mt-2"><PropertyIdentity property={property} /></div> : <p className="mt-1 text-sm text-slate-600">No property</p>}
                 <p className="mt-1 break-words text-xs text-slate-500">
                   {task.assignee_name} · {formatWhen(task.scheduled_at ?? task.due_at)}
                 </p>

@@ -7,7 +7,7 @@ import { fieldButton, fieldPill } from "@/components/field/field-classes";
 import { fieldFetch, formatDate, formatWhen } from "@/lib/field/client";
 import { ROLE_LABELS, TASK_TYPE_LABELS, type OrgRole, type TaskType } from "@/lib/field/constants";
 import { splitMyDayTasks } from "@/lib/field/dates";
-import { occupancyBadge, propertyPrimaryLabel, propertySecondaryLine } from "@/lib/field/property-label";
+import PropertyIdentity from "@/components/field/PropertyIdentity";
 
 type Session = {
   user: { displayName: string };
@@ -24,6 +24,7 @@ type TaskCard = {
   scheduled_at: string | null;
   overdue: boolean;
   owner_name: string | null;
+  tenant_name?: string | null;
   assignee_name?: string;
   property: {
     full_address: string | null;
@@ -102,24 +103,16 @@ export default function FieldMyDayPage() {
   });
 
   function renderCard(task: TaskCard) {
-    const property = task.property ? { ...task.property, owner_name: task.owner_name } : null;
+    const property = task.property
+      ? { ...task.property, owner_name: task.owner_name, tenant_name: task.tenant_name }
+      : null;
     return (
       <article key={task.id} className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <p className="text-xs font-semibold uppercase tracking-wide text-[#e18f0a]">
           {TASK_TYPE_LABELS[task.task_type] ?? task.task_type}
         </p>
         <h2 className="mt-1 break-words font-semibold">{task.title}</h2>
-        <p className="mt-1 break-words text-sm text-slate-600">
-          {property ? propertyPrimaryLabel(property) : "No property"}
-          {property ? ` · ${propertySecondaryLine(property)}` : ""}
-        </p>
-        {property ? (
-          <p className="mt-1">
-            <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${occupancyBadge(property).startsWith("Vacant") ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900"}`}>
-              {occupancyBadge(property)}
-            </span>
-          </p>
-        ) : null}
+        {property ? <div className="mt-2"><PropertyIdentity property={property} /></div> : <p className="mt-1 text-sm text-slate-600">No property</p>}
         <p className="mt-1 break-words text-xs text-slate-500">
           {formatWhen(task.scheduled_at ?? task.due_at)}
           {task.due_at ? ` · due ${formatDate(task.due_at)}` : ""}

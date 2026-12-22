@@ -5,7 +5,7 @@ import Link from "next/link";
 import FieldShell, { EmptyState, ErrorBanner, SavedHint, Spinner } from "@/components/field/FieldShell";
 import { fieldButton, fieldControl, fieldPill } from "@/components/field/field-classes";
 import { fieldFetch } from "@/lib/field/client";
-import { occupancyBadge, propertyPrimaryLabel, propertySecondaryLine } from "@/lib/field/property-label";
+import PropertyIdentity from "@/components/field/PropertyIdentity";
 
 type PropertyRow = {
   id: string;
@@ -17,6 +17,7 @@ type PropertyRow = {
   days_vacant: number | null;
   property_status: string | null;
   owner_name: string | null;
+  tenant_name: string | null;
   needs_mode: boolean;
   display_rent: number | null;
   next_visit_due: string | null;
@@ -152,7 +153,7 @@ export default function FieldPropertiesPage() {
       <input
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search owner, address, area, city"
+        placeholder="Search owner, tenant, address, area, city"
         className={`${fieldControl} mb-3`}
       />
       <button
@@ -232,23 +233,15 @@ export default function FieldPropertiesPage() {
             <article key={property.id} className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4">
               <Link href={`/field/properties/${property.id}`} className="block min-w-0">
                 <div className="flex items-start justify-between gap-2">
-                  <h2 className="break-words font-semibold">{propertyPrimaryLabel(property)}</h2>
+                  <PropertyIdentity property={property} />
                   <SavedHint show={savedId === property.id} />
                 </div>
-                <p className="mt-1 break-words text-sm text-slate-600">{propertySecondaryLine(property)}</p>
-                {property.full_address ? (
-                  <p className="mt-1 break-words text-xs text-slate-500">{property.full_address}</p>
-                ) : null}
-                <p className="mt-1 text-xs">
-                  <span className={`inline-flex rounded-full px-2 py-0.5 font-semibold ${occupancyBadge(property).startsWith("Vacant") ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900"}`}>
-                    {occupancyBadge(property)}
-                  </span>
-                  <span className="ml-2 break-words text-slate-500">
-                    {property.ops_mode ?? "mode not set"}
-                    {property.days_vacant != null ? ` · ${property.days_vacant} days vacant` : ""}
-                    {property.display_rent != null ? ` · ₹${property.display_rent}` : ""}
-                    {property.property_bhk ? ` · ${property.property_bhk} BHK` : ""}
-                  </span>
+                <p className="mt-1 break-words text-xs text-slate-500">
+                  {property.ops_mode ?? "mode not set"}
+                  {property.next_visit_due ? ` · next visit ${property.next_visit_due}` : ""}
+                  {property.days_vacant != null ? ` · ${property.days_vacant} days vacant` : ""}
+                  {property.display_rent != null ? ` · ₹${property.display_rent}` : ""}
+                  {property.property_bhk ? ` · ${property.property_bhk} BHK` : ""}
                 </p>
               </Link>
               {property.needs_mode && isOps ? (

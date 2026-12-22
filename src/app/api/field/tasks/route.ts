@@ -14,6 +14,7 @@ import { splitMyDayTasks } from "@/lib/field/dates";
 import { loadKeyMap, loadPropertyMap, withTaskFlags } from "@/lib/field/enrich";
 import { isUuid, jsonError, migrationHint, readJson } from "@/lib/field/http";
 import { loadOwnerMap } from "@/lib/field/owners";
+import { loadActiveTenantMap } from "@/lib/field/tenants";
 import { visitKindForTaskType } from "@/lib/field/visits";
 
 export const runtime = "nodejs";
@@ -82,6 +83,12 @@ export async function GET(request: Request) {
         .map((property) => property.customer_id)
         .filter((id): id is string => !!id),
     );
+    let tenants = new Map<string, { full_name: string }>();
+    try {
+      tenants = await loadActiveTenantMap(session.supabase, propertyIds);
+    } catch {
+      tenants = new Map();
+    }
 
     const { data: staff } = await session.supabase
       .from("org_members")
@@ -113,6 +120,7 @@ export async function GET(request: Request) {
           property,
           owner,
           owner_name: owner?.name ?? null,
+          tenant_name: task.customer_property_id ? tenants.get(task.customer_property_id)?.full_name ?? null : null,
           keys: task.customer_property_id ? keys.get(task.customer_property_id) ?? null : null,
           assignee_name: task.assignee_id ? staffNames.get(task.assignee_id) ?? "Staff" : "Unassigned",
           photo_count: photoCounts.get(task.id) ?? 0,

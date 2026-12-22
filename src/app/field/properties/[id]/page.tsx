@@ -15,7 +15,8 @@ import {
   type KeyHolderType,
   type OpsMode,
 } from "@/lib/field/constants";
-import { occupancyBadge, propertyPrimaryLabel, propertySecondaryLine } from "@/lib/field/property-label";
+import PropertyIdentity from "@/components/field/PropertyIdentity";
+import { occupancyBadge, propertyHeadline } from "@/lib/field/property-label";
 import { whatsappHref } from "@/lib/field/owners";
 import type { TenantContact } from "@/lib/field/tenants";
 
@@ -245,24 +246,20 @@ export default function FieldPropertyDetailPage() {
   const property = detail?.property;
   const stageMap = new Map((detail?.stages ?? []).map((stage) => [stage.stage_key, stage]));
   const headerProperty = property
-    ? { ...property, owner_name: detail?.owner?.name }
+    ? { ...property, owner_name: detail?.owner?.name, tenant_name: detail?.tenant?.full_name ?? null }
     : null;
 
   return (
     <FieldShell
       title="Property master"
-      subtitle={headerProperty ? propertyPrimaryLabel(headerProperty) : "Capture once, reuse everywhere"}
+      subtitle={headerProperty ? propertyHeadline(headerProperty) : "Capture once, reuse everywhere"}
     >
       <Link href="/field/properties" className="inline-flex min-h-[44px] items-center text-sm text-slate-600">← Properties</Link>
       {error ? <div className="mt-3"><ErrorBanner>{error}</ErrorBanner></div> : null}
       {property && detail && headerProperty ? (
         <div className="mt-3 space-y-4">
           <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4">
-            <h2 className="break-words font-semibold">{propertyPrimaryLabel(headerProperty)}</h2>
-            <p className="mt-1 break-words text-sm text-slate-600">{propertySecondaryLine(headerProperty)}</p>
-            {property.full_address ? (
-              <p className="mt-1 break-words text-xs text-slate-500">{property.full_address}</p>
-            ) : null}
+            <PropertyIdentity property={headerProperty} showOccupancy={false} />
             <p className="mt-1 break-words text-sm text-slate-600">
               {[property.property_bhk ? `${property.property_bhk} BHK` : null, property.property_sqft ? `${property.property_sqft} sqft` : null, property.property_furnishing]
                 .filter(Boolean)

@@ -16,7 +16,8 @@ import { BLOCK_REASONS, OVERRIDE_REASONS } from "@/lib/field/execution";
 import { KEY_HOLDER_TYPES, TASK_TYPE_LABELS, type KeyHolderType, type TaskType } from "@/lib/field/constants";
 import { keysAreDirty, type KeyDraft } from "@/lib/field/keys";
 import { whatsappHref } from "@/lib/field/owners";
-import { occupancyBadge, propertyPrimaryLabel } from "@/lib/field/property-label";
+import PropertyIdentity from "@/components/field/PropertyIdentity";
+import { propertyPrimaryLabel } from "@/lib/field/property-label";
 import { displayReuseValue } from "@/lib/field/reuse";
 import { createClient } from "@/lib/supabase";
 import InspectionForm from "@/components/field/InspectionForm";
@@ -508,15 +509,13 @@ export default function FieldTaskDetailPage() {
             <h2 className="break-words font-semibold">{task.title}</h2>
             <p className="text-sm text-slate-600">Status: {task.status} · Assignee: {task.assignee_name ?? "Unassigned"}</p>
             {detail.property ? (
-              <p className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
-                <span className="break-words">{propertyPrimaryLabel(detail.property)}</span>
-                <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${occupancyBadge(detail.property).startsWith("Vacant") ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900"}`}>
-                  {occupancyBadge(detail.property)}
-                </span>
-              </p>
-            ) : null}
-            {detail.property?.full_address ? (
-              <p className="break-words text-xs text-slate-500">{detail.property.full_address}</p>
+              <PropertyIdentity
+                property={{
+                  ...detail.property,
+                  owner_name: detail.owner?.name,
+                  tenant_name: detail.tenant?.full_name ?? null,
+                }}
+              />
             ) : null}
             {detail.tenant ? (
               <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
