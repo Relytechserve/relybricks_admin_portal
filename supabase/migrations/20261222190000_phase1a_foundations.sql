@@ -111,8 +111,9 @@ comment on table public.org_members is
 
 -- ---------------------------------------------------------------------------
 -- Helper functions (SECURITY DEFINER, STABLE). Always bind to auth.uid().
--- Fallback: while org_members is empty for a profiles.role = admin user, treat
--- that user as org_admin of Relybricks so existing admins are not locked out.
+-- Fallback: while a profiles.role = admin user has no org_members row at all
+-- (active or inactive), treat that user as org_admin of Relybricks so existing
+-- admins are not locked out. A deactivated membership must not re-elevate them.
 -- Populate org_members promptly so field PMs do not keep the fallback.
 -- ---------------------------------------------------------------------------
 create or replace function public.relybricks_org_id()
@@ -147,7 +148,6 @@ as $$
       select 1
       from public.org_members m
       where m.user_id = (select auth.uid())
-        and m.is_active = true
     );
 $$;
 
@@ -251,8 +251,8 @@ grant execute on function public.owner_property_ids() to authenticated;
 grant execute on function public.relybricks_org_id() to authenticated;
 
 comment on function public.current_org_ids() is
-  'Org ids for the signed-in staff user. Legacy admin fallback applies only while that admin has no active org_members row.';
+  'Org ids for the signed-in staff user. Legacy admin fallback applies only while that admin has no org_members row at all.';
 comment on function public.has_org_role(uuid, text[]) is
-  'True when the signed-in user has one of p_roles in the org. Legacy admins without membership are treated as org_admin of Relybricks.';
+  'True when the signed-in user has one of p_roles in the org. Legacy admins with no org_members row are treated as org_admin of Relybricks.';
 comment on function public.owner_property_ids() is
   'customer_properties.id values owned by the signed-in owner (customers.auth_user_id).';

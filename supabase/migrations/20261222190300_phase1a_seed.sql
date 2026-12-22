@@ -133,7 +133,8 @@ on conflict (template_id, position) do nothing;
 --     set role = excluded.role, is_active = true, display_name = excluded.display_name;
 --
 -- Repeat for ops_manager (Sachith) and field_pm (Abdul and other field staff).
--- Until a given admin has an active org_members row, helper fallback treats
--- profiles.role = 'admin' as org_admin of Relybricks so the existing admin
--- portal and document access are not locked out.
+-- Until a given admin has any org_members row (active or inactive), helper
+-- fallback treats profiles.role = 'admin' as org_admin of Relybricks so the
+-- existing admin portal and document access are not locked out. Deactivating
+-- a membership must not restore that fallback.
 -- ---------------------------------------------------------------------------

@@ -103,7 +103,8 @@ insert into auth.users (id, email) values
   ('10000000-0000-0000-0000-000000000005', 'owner-b@example.test'),
   ('10000000-0000-0000-0000-000000000006', 'tenant-a@example.test'),
   ('10000000-0000-0000-0000-000000000007', 'tenant-b@example.test'),
-  ('10000000-0000-0000-0000-000000000008', 'legacy-admin-fallback@example.test')
+  ('10000000-0000-0000-0000-000000000008', 'legacy-admin-fallback@example.test'),
+  ('10000000-0000-0000-0000-000000000009', 'deactivated-admin@example.test')
 on conflict (id) do nothing;
 
 insert into public.customers (id, auth_user_id, name, email) values
@@ -119,7 +120,8 @@ insert into public.profiles (id, user_id, role, customer_id) values
   ('30000000-0000-0000-0000-000000000005', '10000000-0000-0000-0000-000000000005', 'customer', '20000000-0000-0000-0000-000000000002'),
   ('30000000-0000-0000-0000-000000000006', '10000000-0000-0000-0000-000000000006', 'tenant', null),
   ('30000000-0000-0000-0000-000000000007', '10000000-0000-0000-0000-000000000007', 'tenant', null),
-  ('30000000-0000-0000-0000-000000000008', '10000000-0000-0000-0000-000000000008', 'admin', null)
+  ('30000000-0000-0000-0000-000000000008', '10000000-0000-0000-0000-000000000008', 'admin', null),
+  ('30000000-0000-0000-0000-000000000009', '10000000-0000-0000-0000-000000000009', 'admin', null)
 on conflict (id) do nothing;
 
 insert into public.customer_properties (id, customer_id, full_address, property_status) values
@@ -178,6 +180,14 @@ cross join (
 ) as v(user_id, role, display_name)
 where o.slug = 'relybricks'
 on conflict (organization_id, user_id) do nothing;
+
+-- Deactivated admin membership must not restore the legacy fallback.
+insert into public.org_members (organization_id, user_id, role, display_name, is_active)
+select o.id, '10000000-0000-0000-0000-000000000009', 'org_admin', 'Deactivated Admin', false
+from public.organizations o
+where o.slug = 'relybricks'
+on conflict (organization_id, user_id) do update
+  set is_active = false, role = excluded.role;
 
 insert into public.property_assignments (organization_id, customer_property_id, pm_user_id, is_primary)
 select o.id, '40000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000003', true
@@ -496,6 +506,27 @@ begin
   end if;
   if not public.has_org_role(public.relybricks_org_id(), array['org_admin']::text[]) then
     raise exception 'legacy admin fallback should act as org_admin';
+  end if;
+end $$;
+
+select pg_temp.as_superuser();
+
+-- ========== deactivated admin must not regain fallback ==========
+select pg_temp.as_user('10000000-0000-0000-0000-000000000009');
+
+do $$
+begin
+  if (select count(*) from public.current_org_ids()) <> 0 then
+    raise exception 'deactivated admin must get zero org ids via fallback';
+  end if;
+  if public.has_org_role(public.relybricks_org_id(), array['org_admin']::text[]) then
+    raise exception 'deactivated admin must not be treated as org_admin';
+  end if;
+  if (select count(*) from public.tasks) <> 0 then
+    raise exception 'deactivated admin must get zero task access via fallback';
+  end if;
+  if (select count(*) from public.organizations) <> 0 then
+    raise exception 'deactivated admin must get zero organization access via fallback';
   end if;
 end $$;
 

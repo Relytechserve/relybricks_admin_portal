@@ -107,9 +107,11 @@ on conflict (organization_id, user_id) do update
 
 ### Fallback while org_members is being populated
 
-If a `profiles.role = 'admin'` user has **no** active `org_members` row, `current_org_ids()` and `has_org_role()` treat that user as `org_admin` of Relybricks. That keeps the existing admin portal and document access from locking out during rollout.
+If a `profiles.role = 'admin'` user has **no** `org_members` row at all (active or inactive), `current_org_ids()` and `has_org_role()` treat that user as `org_admin` of Relybricks. That keeps the existing admin portal and document access from locking out during rollout.
 
-Populate `org_members` promptly. After a user has an active membership, the fallback stops and Field PM restrictions apply.
+A deactivated membership (`is_active = false`) does **not** restore the fallback. That user gets no org access until the row is reactivated.
+
+Populate `org_members` promptly. After a user has any membership row, the fallback stops and Field PM restrictions apply.
 
 Existing admin API routes still authorise with `profiles.role = 'admin'`, so they do not depend on `org_members`.
 
