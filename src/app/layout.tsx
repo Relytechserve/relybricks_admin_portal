@@ -1,11 +1,18 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import ServiceWorkerRegister from "@/components/pwa/ServiceWorkerRegister";
 
 export const metadata: Metadata = {
   title: "RelyBricks Admin",
   description: "Property management admin portal",
   icons: {
     icon: "/logo.png",
+    apple: "/icons/icon-192.png",
+  },
+  appleWebApp: {
+    capable: true,
+    title: "RB Field",
+    statusBarStyle: "black-translucent",
   },
 };
 
@@ -21,6 +28,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="antialiased font-sans">
+        <ServiceWorkerRegister />
         {children}
       </body>
     </html>
