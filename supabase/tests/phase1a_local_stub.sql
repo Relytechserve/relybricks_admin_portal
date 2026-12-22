@@ -65,7 +65,15 @@ create table if not exists public.customers (
   id uuid primary key default gen_random_uuid(),
   auth_user_id uuid references auth.users (id),
   name text,
-  email text
+  email text,
+  phone text,
+  whatsapp text,
+  preferred_contact text,
+  manager_name text,
+  manager_email text,
+  manager_phone text,
+  notes text,
+  archived_at timestamptz
 );
 
 create table if not exists public.profiles (
@@ -97,6 +105,17 @@ create table if not exists public.customer_properties (
   next_renewal_date date,
   package_revenue numeric,
   rental_value numeric
+);
+
+create table if not exists public.admin_activity_log (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  actor_user_id uuid not null,
+  actor_email text,
+  action text not null,
+  resource_type text,
+  resource_id text,
+  summary text not null
 );
 
 create table if not exists public.property_documents (

@@ -2,25 +2,24 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "RelyBricks Admin",
-    short_name: "RelyBricks",
-    description: "RelyBricks property management admin portal",
-    start_url: "/login",
+    name: "Relybricks Field",
+    short_name: "RB Field",
+    description: "Relybricks field PM app for visits, tasks, and property master",
+    start_url: "/field",
     display: "standalone",
-    background_color: "#f5f5f4",
+    background_color: "#0f172a",
     theme_color: "#0f172a",
     icons: [
       {
-        src: "/logo.png",
+        src: "/icons/icon-192.png",
         sizes: "192x192",
         type: "image/png",
       },
       {
-        src: "/logo.png",
+        src: "/icons/icon-512.png",
         sizes: "512x512",
         type: "image/png",
       },
     ],
   };
 }
-

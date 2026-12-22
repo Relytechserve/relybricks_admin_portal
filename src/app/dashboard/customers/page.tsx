@@ -44,6 +44,7 @@ import {
    subscription_date: string | null;
    next_renewal_date: string | null;
    package_revenue: number | null;
+   property_status?: string | null;
  };
 
  type Filters = {
@@ -208,7 +209,7 @@ type SortKey =
       const [propRes, renewalRes, txRes, renewalStatusRes] = await Promise.all([
         supabase
           .from("customer_properties")
-          .select("id, customer_id, subscription_date, next_renewal_date, package_revenue")
+          .select("id, customer_id, subscription_date, next_renewal_date, package_revenue, property_status")
           .limit(20000),
         supabase
           .from("transactions")
@@ -497,7 +498,7 @@ type SortKey =
         whatsapp: "",
         preferred_contact: "",
       });
-      setCreateSuccess("Customer account created. They can now log in from the website.");
+      setCreateSuccess("Customer account created. Open the customer, add a property, then use Start Onboarding.");
     } catch {
       setCreateError("Failed to create customer account.");
     } finally {
@@ -859,6 +860,7 @@ type SortKey =
                     {renderSortIndicator("status")}
                   </button>
                 </th>
+                <th className="px-3 py-2 font-medium text-stone-900">Occupancy</th>
                 <th className="px-3 py-2 font-medium text-stone-900">
                   <button
                     type="button"
@@ -946,6 +948,18 @@ type SortKey =
                        <span className="inline-flex items-center rounded-full border border-stone-200 bg-stone-50 px-2.5 py-0.5 text-xs font-medium text-stone-700">
                          {c.status}
                        </span>
+                     </td>
+                     <td className="px-3 py-2 text-xs text-stone-700">
+                       {(() => {
+                         const props = propertyRows.filter((row) => row.customer_id === c.id);
+                         if (props.length === 0) return "No property";
+                         const occupied = props.filter((row) => row.property_status === "Occupied").length;
+                         const vacant = props.filter((row) => row.property_status === "Vacant").length;
+                         const parts = [];
+                         if (occupied) parts.push(`${occupied} Occupied`);
+                         if (vacant) parts.push(`${vacant} Vacant`);
+                         return parts.join(" · ") || `${props.length} property`;
+                       })()}
                      </td>
                      <td className="px-3 py-2 text-sm text-stone-700">
                        <div className="flex flex-col gap-0.5">
