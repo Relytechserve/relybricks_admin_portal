@@ -7,11 +7,49 @@ import BrandLogo from "@/components/brand/BrandLogo";
 import FieldNavProgress from "@/components/field/FieldNavProgress";
 
 const TABS = [
-  { href: "/field", label: "My Day" },
-  { href: "/field/tasks", label: "Tasks" },
-  { href: "/field/properties", label: "Props" },
-  { href: "/field/me", label: "Me" },
+  { href: "/field", label: "My Day", icon: "myday" },
+  { href: "/field/tasks", label: "Tasks", icon: "tasks" },
+  { href: "/field/properties", label: "Props", icon: "props" },
+  { href: "/field/me", label: "Me", icon: "me" },
 ] as const;
+
+function TabIcon({ name, active }: { name: (typeof TABS)[number]["icon"]; active: boolean }) {
+  const className = `h-[22px] w-[22px] shrink-0 ${active ? "stroke-[2.15]" : "stroke-[1.8]"}`;
+  switch (name) {
+    case "myday":
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden>
+          <rect x="3.5" y="5" width="17" height="15.5" rx="2.4" />
+          <path strokeLinecap="round" d="M8 3.5v3.2M16 3.5v3.2M3.5 10h17" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="m8.2 14.6 2.1 2.1 5.4-5.3" />
+        </svg>
+      );
+    case "tasks":
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden>
+          <rect x="8.5" y="3.2" width="7" height="3.4" rx="1.1" />
+          <rect x="5.2" y="5.4" width="13.6" height="15.2" rx="2.2" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="m8.6 13.3 2.2 2.2 4.8-4.8" />
+        </svg>
+      );
+    case "props":
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden>
+          <path strokeLinejoin="round" d="M4 20.5V9.4L12 4.2l8 5.2v11.1" />
+          <path strokeLinecap="round" d="M3 20.5h18" />
+          <path strokeLinejoin="round" d="M9.4 20.5v-5.4h5.2v5.4" />
+          <path strokeLinecap="round" d="M8.2 11.2h1.6M14.2 11.2h1.6M8.2 14.2h1.6M14.2 14.2h1.6" />
+        </svg>
+      );
+    case "me":
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden>
+          <circle cx="12" cy="8.2" r="3.3" />
+          <path strokeLinecap="round" d="M5.4 19.4c.8-3.3 3.3-5 6.6-5s5.8 1.7 6.6 5" />
+        </svg>
+      );
+  }
+}
 
 export default function FieldShell({
   title,
@@ -29,7 +67,7 @@ export default function FieldShell({
   return (
     <div className="field-app min-h-screen min-w-0 overflow-x-hidden bg-[#f8fafc] text-slate-900">
       <FieldNavProgress />
-      <header className="sticky top-0 z-20 bg-[#0f172a] px-4 pb-3 pt-[calc(env(safe-area-inset-top,0px)+0.875rem)] text-white shadow">
+      <header className="sticky top-0 z-20 border-b border-[#e18f0a]/35 bg-[#0f172a] px-4 pb-3 pt-[calc(env(safe-area-inset-top,0px)+0.875rem)] text-white shadow-[0_10px_28px_rgba(15,23,42,0.22)]">
         <div className="mx-auto flex min-w-0 max-w-lg items-center gap-3 md:max-w-5xl">
           <BrandLogo size={40} priority />
           <div className="min-w-0">
@@ -42,37 +80,50 @@ export default function FieldShell({
       <main
         className={`mx-auto min-w-0 max-w-lg px-4 py-4 md:max-w-5xl ${
           actionBar
-            ? "pb-[calc(11rem+env(safe-area-inset-bottom,0px))]"
-            : "pb-[calc(7rem+env(safe-area-inset-bottom,0px))]"
+            ? "pb-[calc(13rem+env(safe-area-inset-bottom,0px))]"
+            : "pb-[calc(8rem+env(safe-area-inset-bottom,0px))]"
         }`}
       >
         {children}
       </main>
       {actionBar ? (
-        <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 border-t border-slate-200 bg-white/95 px-4 py-2 backdrop-blur">
-          <div className="mx-auto min-w-0 max-w-lg md:max-w-5xl">{actionBar}</div>
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.35rem+env(safe-area-inset-bottom,0px))] z-30 px-3">
+          <div className="pointer-events-auto mx-auto min-w-0 max-w-lg rounded-2xl border border-slate-200/90 bg-white/95 px-3 py-2 shadow-[0_10px_28px_rgba(15,23,42,0.12)] backdrop-blur-xl md:max-w-5xl">
+            {actionBar}
+          </div>
         </div>
       ) : null}
-      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom,0px)]">
-        <div className="mx-auto grid max-w-lg grid-cols-4 md:max-w-5xl">
-          {TABS.map((tab) => {
-            const active =
-              tab.href === "/field"
-                ? pathname === "/field"
-                : pathname === tab.href || pathname.startsWith(`${tab.href}/`);
-            return (
-              <Link
-                key={tab.href}
-                href={tab.href}
-                prefetch
-                className={`inline-flex min-h-[44px] items-center justify-center text-center text-xs font-semibold leading-tight transition-transform active:scale-95 ${
-                  active ? "text-[#e18f0a]" : "text-slate-500"
-                }`}
-              >
-                {tab.label}
-              </Link>
-            );
-          })}
+      <nav
+        aria-label="Field"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-3 pb-[calc(0.65rem+env(safe-area-inset-bottom,0px))] pt-2"
+      >
+        <div className="pointer-events-auto mx-auto max-w-lg md:max-w-xl">
+          <div className="grid grid-cols-4 rounded-full border border-white/10 bg-[#0f172a]/95 p-1.5 shadow-[0_16px_40px_rgba(15,23,42,0.38)] backdrop-blur-xl">
+            {TABS.map((tab) => {
+              const active =
+                tab.href === "/field"
+                  ? pathname === "/field"
+                  : pathname === tab.href || pathname.startsWith(`${tab.href}/`);
+              return (
+                <Link
+                  key={tab.href}
+                  href={tab.href}
+                  prefetch
+                  aria-current={active ? "page" : undefined}
+                  className={`inline-flex min-h-[48px] min-w-0 select-none flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-center transition-all duration-150 active:scale-95 ${
+                    active
+                      ? "bg-[#e18f0a] text-[#0f172a] shadow-[0_0_18px_rgba(225,143,10,0.45)]"
+                      : "text-slate-300 hover:text-white"
+                  }`}
+                >
+                  <TabIcon name={tab.icon} active={active} />
+                  <span className="max-w-full truncate text-[10px] font-semibold leading-none tracking-wide">
+                    {tab.label}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
         </div>
       </nav>
     </div>
