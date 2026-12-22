@@ -518,7 +518,7 @@ export default function FieldTaskDetailPage() {
         ) : undefined
       }
     >
-      <Link href="/field/tasks" className="inline-flex min-h-[44px] items-center text-sm text-slate-600">← Tasks</Link>
+      <Link href="/field/tasks" className="inline-flex min-h-[44px] items-center justify-center text-center text-sm leading-tight text-slate-600">← Tasks</Link>
       {error ? <div className="mt-3"><ErrorBanner>{error}</ErrorBanner></div> : null}
 
       {unassigned && session?.isOps ? (
@@ -541,7 +541,7 @@ export default function FieldTaskDetailPage() {
       {needsOverride ? (
         <div className="mt-3 space-y-2 rounded-2xl bg-[#0f172a] p-4 text-white">
           <p className="font-semibold">Assigned to {task?.assignee_name ?? "another PM"} — read-only view</p>
-          <label className="flex min-h-[44px] items-center gap-2 text-sm">
+          <label className="inline-flex min-h-[44px] items-center gap-2 text-sm leading-tight">
             <input type="checkbox" checked={overrideOn} onChange={(e) => setOverrideOn(e.target.checked)} className="h-5 w-5" />
             Override & amend on behalf of {task?.assignee_name ?? "assignee"}
           </label>
@@ -590,8 +590,8 @@ export default function FieldTaskDetailPage() {
                 <p className="mt-1 break-words font-semibold">{detail.tenant.full_name}</p>
                 {detail.tenant.end_date ? <p className="text-xs text-slate-600">Lease ends {detail.tenant.end_date}</p> : null}
                 <div className="mt-1 flex flex-wrap gap-3">
-                  {detail.tenant.phone ? <a className="inline-flex min-h-[44px] items-center font-semibold text-[#e18f0a]" href={`tel:${detail.tenant.phone}`}>Call</a> : null}
-                  {tenantWa ? <a className="inline-flex min-h-[44px] items-center font-semibold text-[#e18f0a]" href={tenantWa} target="_blank" rel="noreferrer">WhatsApp</a> : null}
+                  {detail.tenant.phone ? <a className="inline-flex min-h-[44px] items-center justify-center text-center font-semibold leading-tight text-[#e18f0a]" href={`tel:${detail.tenant.phone}`}>Call</a> : null}
+                  {tenantWa ? <a className="inline-flex min-h-[44px] items-center justify-center text-center font-semibold leading-tight text-[#e18f0a]" href={tenantWa} target="_blank" rel="noreferrer">WhatsApp</a> : null}
                 </div>
               </div>
             ) : detail.needsTenant && detail.property ? (
@@ -605,13 +605,13 @@ export default function FieldTaskDetailPage() {
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Owner</p>
                 <p className="break-words font-medium">{detail.owner.name}</p>
                 <div className="mt-1 flex flex-wrap gap-3">
-                  {detail.owner.phone ? <a className="inline-flex min-h-[44px] items-center font-semibold text-[#e18f0a]" href={`tel:${detail.owner.phone}`}>Call</a> : null}
-                  {wa ? <a className="inline-flex min-h-[44px] items-center font-semibold text-[#e18f0a]" href={wa} target="_blank" rel="noreferrer">WhatsApp</a> : null}
+                  {detail.owner.phone ? <a className="inline-flex min-h-[44px] items-center justify-center text-center font-semibold leading-tight text-[#e18f0a]" href={`tel:${detail.owner.phone}`}>Call</a> : null}
+                  {wa ? <a className="inline-flex min-h-[44px] items-center justify-center text-center font-semibold leading-tight text-[#e18f0a]" href={wa} target="_blank" rel="noreferrer">WhatsApp</a> : null}
                 </div>
               </div>
             ) : null}
             {detail.property ? (
-              <Link href={`/field/properties/${detail.property.id}`} className="inline-flex min-h-[44px] items-center text-sm font-semibold">Open property master</Link>
+              <Link href={`/field/properties/${detail.property.id}`} className="inline-flex min-h-[44px] items-center justify-center text-center text-sm font-semibold leading-tight">Open property master</Link>
             ) : null}
           </section>
 
@@ -660,7 +660,7 @@ export default function FieldTaskDetailPage() {
                   type="button"
                   onClick={() => void unpublishClientPdf()}
                   disabled={!!reportBusy}
-                  className="inline-flex min-h-[44px] items-center text-sm font-semibold text-slate-700 underline"
+                  className="inline-flex min-h-[44px] items-center justify-center text-center text-sm font-semibold leading-tight text-slate-700 underline"
                 >
                   {reportBusy === "unpublish" ? "Unpublishing…" : "Unpublish"}
                 </button>
@@ -695,11 +695,11 @@ export default function FieldTaskDetailPage() {
               ))}
             </select>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <label className={`inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#0f172a] px-3 py-2 text-sm font-semibold text-white ${canEdit && !uploading ? "cursor-pointer" : "opacity-50"}`}>
+              <label className={`inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#0f172a] px-3 py-2 text-center text-sm font-semibold leading-tight text-white ${canEdit && !uploading ? "cursor-pointer" : "opacity-50"}`}>
                 Take photo
                 <input type="file" accept="image/*" capture="environment" className="hidden" disabled={!canEdit || uploading} onChange={(e) => void uploadFiles(e.target.files)} />
               </label>
-              <label className={`inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold ${canEdit && !uploading ? "cursor-pointer" : "opacity-50"}`}>
+              <label className={`inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 px-3 py-2 text-center text-sm font-semibold leading-tight ${canEdit && !uploading ? "cursor-pointer" : "opacity-50"}`}>
                 Add photos (up to 20)
                 <input type="file" accept="image/jpeg,image/png,image/webp,image/heic" multiple className="hidden" disabled={!canEdit || uploading} onChange={(e) => void uploadFiles(e.target.files)} />
               </label>
@@ -722,7 +722,7 @@ export default function FieldTaskDetailPage() {
                     <figcaption className="flex items-center justify-between gap-1 px-2 py-1 text-[11px]">
                       <span className="truncate font-semibold">{photo.section_key || "general"}</span>
                       {canEdit ? (
-                        <button type="button" onClick={() => void deletePhoto(photo.id)} className="min-h-[44px] px-2 font-semibold text-red-700">Delete</button>
+                        <button type="button" onClick={() => void deletePhoto(photo.id)} className="inline-flex min-h-[44px] items-center justify-center px-2 text-center font-semibold leading-tight text-red-700">Delete</button>
                       ) : null}
                     </figcaption>
                   </figure>
@@ -773,7 +773,7 @@ export default function FieldTaskDetailPage() {
 
                     {item.item_type === "photo" || item.item_type === "document" ? (
                       <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <label className={`inline-flex min-h-[44px] items-center rounded-lg bg-[#0f172a] px-3 py-2 text-xs font-semibold text-white ${canEdit && !uploading ? "cursor-pointer" : "opacity-50"}`}>
+                        <label className={`inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[#0f172a] px-3 py-2 text-center text-xs font-semibold leading-tight text-white ${canEdit && !uploading ? "cursor-pointer" : "opacity-50"}`}>
                           {uploading ? "Uploading…" : item.item_type === "photo" ? "Take / upload photo" : "Upload document"}
                           <input type="file" accept={item.item_type === "photo" ? "image/jpeg,image/png,image/webp,image/heic" : "application/pdf,image/jpeg,image/png"} capture={item.item_type === "photo" ? "environment" : undefined} className="hidden" disabled={!canEdit || uploading} onChange={(e) => void uploadFiles(e.target.files)} />
                         </label>
@@ -820,7 +820,7 @@ export default function FieldTaskDetailPage() {
               <textarea value={summary} onChange={(e) => setSummary(e.target.value)} disabled={!canEdit} className={`mt-1 ${fieldControl}`} rows={3} />
             </label>
             {task.task_type === "inspection_adhoc" && session?.isOps ? (
-              <label className="flex min-h-[44px] items-center gap-2 text-sm">
+              <label className="inline-flex min-h-[44px] items-center gap-2 text-sm leading-tight">
                 <input type="checkbox" checked={countsAsQuarterly} disabled={!canEdit} onChange={(e) => setCountsAsQuarterly(e.target.checked)} className="h-5 w-5" />
                 Counts as quarterly visit
               </label>

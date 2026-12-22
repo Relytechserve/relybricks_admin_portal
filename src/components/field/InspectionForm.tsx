@@ -76,7 +76,7 @@ function RoomCard({
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-3">
       <div className="flex min-w-0 items-start gap-2">
-        <button type="button" onClick={() => setOpen((value) => !value)} className="min-h-[44px] min-w-0 flex-1 text-left">
+        <button type="button" onClick={() => setOpen((value) => !value)} className="inline-flex min-h-[44px] min-w-0 flex-1 flex-col items-start justify-center text-left leading-tight">
           <span className="block break-words font-semibold">{section.label}</span>
           <span className="mt-1 inline-flex">
             <StatusPill label={status} />
@@ -96,7 +96,7 @@ function RoomCard({
         <div className="mt-3 space-y-3">
           {section.key === "entrance" ? (
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <label className="flex min-h-[44px] items-center gap-2 text-sm">
+              <label className="inline-flex min-h-[44px] items-center gap-2 text-sm leading-tight">
                 <input
                   type="checkbox"
                   className="h-5 w-5"
@@ -207,15 +207,15 @@ export default function InspectionForm({
         ) : (
           <p className="text-sm text-slate-500">No previous visit on this property yet.</p>
         )}
-        <label className="flex min-h-[44px] items-center gap-2 text-sm">
+        <label className="inline-flex min-h-[44px] items-center gap-2 text-sm leading-tight">
           <input type="checkbox" className="h-5 w-5" disabled={disabled} checked={value.pre_visit.access_confirmed} onChange={(e) => onChange({ ...value, pre_visit: { ...value.pre_visit, access_confirmed: e.target.checked } })} />
           Access confirmed
         </label>
-        <label className="flex min-h-[44px] items-center gap-2 text-sm">
+        <label className="inline-flex min-h-[44px] items-center gap-2 text-sm leading-tight">
           <input type="checkbox" className="h-5 w-5" disabled={disabled} checked={value.pre_visit.camera_ready} onChange={(e) => onChange({ ...value, pre_visit: { ...value.pre_visit, camera_ready: e.target.checked } })} />
           Camera ready
         </label>
-        <label className="flex min-h-[44px] items-center gap-2 text-sm">
+        <label className="inline-flex min-h-[44px] items-center gap-2 text-sm leading-tight">
           <input type="checkbox" className="h-5 w-5" disabled={disabled} checked={value.pre_visit.previous_issues_reviewed} onChange={(e) => onChange({ ...value, pre_visit: { ...value.pre_visit, previous_issues_reviewed: e.target.checked } })} />
           Previous issues reviewed
         </label>
@@ -318,7 +318,7 @@ export default function InspectionForm({
         <RoomCard section={value.rooms.structural} disabled={disabled} note={value.structural_note} onChange={(next) => setRoom("structural", next)} />
         <RoomCard section={value.rooms.security} disabled={disabled} onChange={(next) => setRoom("security", next)} />
         <section className={`rounded-2xl border p-4 ${value.immediate_escalation ? "border-red-300 bg-red-50" : "border-slate-200 bg-white"}`}>
-          <label className="flex min-h-[44px] items-center gap-2 font-semibold">
+          <label className="inline-flex min-h-[44px] items-center gap-2 font-semibold leading-tight">
             <input type="checkbox" className="h-5 w-5" disabled={disabled} checked={value.immediate_escalation} onChange={(e) => onChange({ ...value, immediate_escalation: e.target.checked })} />
             Immediate escalation
           </label>

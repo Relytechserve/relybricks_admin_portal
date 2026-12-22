@@ -6,6 +6,7 @@ import { displayReuseValue } from "@/lib/field/reuse";
 import { loadActiveTenant } from "@/lib/field/tenants";
 import { loadOwnerMap } from "@/lib/field/owners";
 import type { ClientReportPayload, ClientReportPhoto } from "@/lib/field/client-report-pdf";
+import { prepareReportPhoto } from "@/lib/field/report-photo";
 import { createServiceSupabase } from "@/lib/supabase/server";
 
 export const CLIENT_REPORT_CATEGORY = "client_report";
@@ -58,10 +59,14 @@ function istDateLabel(value: string | null | undefined): string {
   });
 }
 
-function photoCaption(sectionKey: string | null | undefined, caption: string | null | undefined): string {
-  if (caption?.trim()) return caption.trim();
+function photoSectionTag(sectionKey: string | null | undefined): string {
   const key = (sectionKey ?? "general").replaceAll("_", " ").trim();
   return key ? key.replace(/\b\w/g, (char) => char.toUpperCase()) : "Photo";
+}
+
+function photoCaption(sectionKey: string | null | undefined, caption: string | null | undefined): string {
+  if (caption?.trim()) return caption.trim();
+  return photoSectionTag(sectionKey);
 }
 
 export async function loadPublishedClientReport(
@@ -93,6 +98,7 @@ export async function buildClientReportPayload(
     title: string;
     task_type: string;
     status: string;
+    started_at?: string | null;
     completed_at: string | null;
     owner_visible_summary: string | null;
     customer_property_id: string | null;
@@ -105,7 +111,7 @@ export async function buildClientReportPayload(
   const { data: property } = propertyId
     ? await session.supabase
         .from("customer_properties")
-        .select("id, customer_id, full_address, city, area, property_bhk, property_status")
+        .select("id, customer_id, full_address, city, area, property_bhk, property_sqft, property_furnishing, property_status")
         .eq("id", propertyId)
         .maybeSingle()
     : { data: null };
@@ -135,7 +141,7 @@ export async function buildClientReportPayload(
     .eq("task_id", task.id)
     .eq("kind", "photo")
     .order("created_at", { ascending: true })
-    .limit(20);
+    .limit(40);
 
   const photos: ClientReportPhoto[] = [];
   const mediaClient = createServiceSupabase() ?? session.supabase;
@@ -143,10 +149,12 @@ export async function buildClientReportPayload(
     try {
       const { data: file, error } = await mediaClient.storage.from("task-media").download(attachment.storage_path);
       if (error || !file) continue;
-      const buffer = Buffer.from(await file.arrayBuffer());
-      if (buffer.length < 24) continue;
+      const raw = Buffer.from(await file.arrayBuffer());
+      const buffer = await prepareReportPhoto(raw);
+      if (!buffer) continue;
       photos.push({
         buffer,
+        sectionTag: photoSectionTag(attachment.section_key),
         caption: photoCaption(attachment.section_key, attachment.caption),
       });
     } catch {
@@ -161,13 +169,18 @@ export async function buildClientReportPayload(
       ? "Property Inspection Report"
       : `${TASK_TYPE_LABELS[taskType] ?? "Task"} Report`,
     propertyAddress: property?.full_address ?? "Address not recorded",
-    propertyMeta: [property?.property_bhk ? `${property.property_bhk} BHK` : null, property?.area, property?.city]
-      .filter(Boolean)
-      .join(" · "),
+    propertyMeta: [property?.area, property?.city].filter(Boolean).join(" · "),
+    propertyBhk: property?.property_bhk ? `${property.property_bhk} BHK` : null,
+    propertySqft: property?.property_sqft ? `${property.property_sqft} sqft` : null,
+    propertyFurnishing: property?.property_furnishing ?? null,
     ownerName: owner?.name ?? "Owner",
     tenantName: tenant?.full_name ?? null,
+    inspectionType: TASK_TYPE_LABELS[taskType] ?? task.task_type,
     completedAtIst: istDateLabel(task.completed_at),
+    timeInIst: istDateLabel(task.started_at ?? null),
+    timeOutIst: istDateLabel(task.completed_at),
     inspectedBy: assignee?.display_name ?? session.displayName,
+    signOffDateIst: istDateLabel(task.completed_at),
     overallCondition: visit?.overall_condition ?? inspection?.final.overall_condition ?? null,
     propertyStatus: visit?.property_action_status ?? inspection?.final.property_action_status ?? null,
     ownerSummary: task.owner_visible_summary,

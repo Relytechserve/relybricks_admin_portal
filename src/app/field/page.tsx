@@ -129,7 +129,7 @@ export default function FieldMyDayPage() {
           {task.status === "in_progress" ? (
             <Link
               href={`/field/tasks/${task.id}`}
-              className={`${fieldButton} flex-1 bg-[#0f172a] text-center text-sm text-white`}
+              className={`${fieldButton} flex-1 bg-[#0f172a] text-sm text-white`}
             >
               Continue
             </Link>
@@ -145,7 +145,7 @@ export default function FieldMyDayPage() {
           )}
           <Link
             href={`/field/tasks/${task.id}`}
-            className={`${fieldButton} flex-1 border border-slate-300 text-center text-sm`}
+            className={`${fieldButton} flex-1 border border-slate-300 text-sm`}
           >
             Open
           </Link>

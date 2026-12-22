@@ -24,6 +24,7 @@ export async function compressImageFile(file: File): Promise<File> {
   ctx.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
 
+  // Always emit JPEG so later PDF export can embed the photo with pdfkit.
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, "image/jpeg", JPEG_QUALITY),
   );

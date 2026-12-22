@@ -56,7 +56,7 @@ export default function FieldShell({
               <Link
                 key={tab.href}
                 href={tab.href}
-                className={`flex min-h-[44px] items-center justify-center text-center text-xs font-semibold ${
+                className={`inline-flex min-h-[44px] items-center justify-center text-center text-xs font-semibold leading-tight ${
                   active ? "text-[#e18f0a]" : "text-slate-500"
                 }`}
               >
@@ -142,7 +142,7 @@ export function CollapsiblePanel({
       <button
         type="button"
         onClick={onToggle}
-        className="flex min-h-[44px] w-full items-center justify-between text-left font-semibold"
+        className="inline-flex min-h-[44px] w-full items-center justify-between text-left font-semibold leading-tight"
         aria-expanded={open}
       >
         <span>{title}</span>

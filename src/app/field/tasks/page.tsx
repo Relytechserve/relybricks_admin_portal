@@ -235,12 +235,12 @@ export default function FieldTasksPage() {
             </div>
           ) : null}
           <div className="mb-4 flex flex-wrap gap-3 text-sm">
-            <label className="flex min-h-[44px] items-center gap-2">
+            <label className="inline-flex min-h-[44px] items-center gap-2 leading-tight">
               <input type="checkbox" checked={overdue} onChange={(e) => setOverdue(e.target.checked)} className="h-5 w-5" />
               Overdue
             </label>
             {session?.isOps ? (
-              <label className="flex min-h-[44px] items-center gap-2">
+              <label className="inline-flex min-h-[44px] items-center gap-2 leading-tight">
                 <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} className="h-5 w-5" />
                 Mine only
               </label>
@@ -287,7 +287,7 @@ export default function FieldTasksPage() {
               </option>
             ))}
           </select>
-          <label className="flex min-h-[44px] items-center gap-2 text-sm">
+          <label className="inline-flex min-h-[44px] items-center gap-2 text-sm leading-tight">
             <input type="checkbox" checked={overrideTemplate} onChange={(e) => setOverrideTemplate(e.target.checked)} className="h-5 w-5" />
             Override template
           </label>
@@ -317,7 +317,7 @@ export default function FieldTasksPage() {
           <label className="block text-xs text-slate-500">Due
             <input name="due_at" type="datetime-local" className={`mt-1 ${fieldControl}`} />
           </label>
-          <label className="flex min-h-[44px] items-center gap-2 text-sm">
+          <label className="inline-flex min-h-[44px] items-center gap-2 text-sm leading-tight">
             <input type="checkbox" checked={showScheduled} onChange={(e) => setShowScheduled(e.target.checked)} className="h-5 w-5" />
             Set scheduled time
           </label>

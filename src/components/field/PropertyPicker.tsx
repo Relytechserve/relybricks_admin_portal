@@ -119,7 +119,7 @@ export default function PropertyPicker({
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="min-h-[44px] min-w-[44px] rounded-xl border border-slate-300 text-lg font-semibold"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-300 text-center text-lg font-semibold leading-tight"
           aria-label="Close property picker"
         >
           ×
@@ -137,7 +137,7 @@ export default function PropertyPicker({
                 <button
                   type="button"
                   onClick={() => choose(property.id)}
-                  className={`w-full min-w-0 rounded-xl px-3 py-2 text-left min-h-[44px] ${
+                  className={`inline-flex w-full min-w-0 min-h-[44px] flex-col items-start justify-center rounded-xl px-3 py-2 text-left leading-tight ${
                     property.id === value || index === activeIndex ? "bg-amber-50" : "hover:bg-slate-50"
                   }`}
                 >
@@ -203,7 +203,7 @@ export default function PropertyPicker({
           <button
             type="button"
             onClick={() => onChange("")}
-            className="min-h-[44px] min-w-[44px] rounded-xl border border-slate-300 text-lg font-semibold"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-300 text-center text-lg font-semibold leading-tight"
             aria-label="Clear property"
           >
             ×

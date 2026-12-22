@@ -68,7 +68,7 @@ export default function FieldMePage() {
       {me?.isOps ? (
         <Link
           href="/dashboard"
-          className={`${fieldButton} mb-3 block w-full bg-[#0f172a] text-center text-white`}
+          className={`${fieldButton} mb-3 w-full bg-[#0f172a] text-white`}
         >
           Back to Admin Portal
         </Link>

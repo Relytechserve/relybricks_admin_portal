@@ -254,7 +254,7 @@ export default function FieldPropertyDetailPage() {
       title="Property master"
       subtitle={headerProperty ? propertyHeadline(headerProperty) : "Capture once, reuse everywhere"}
     >
-      <Link href="/field/properties" className="inline-flex min-h-[44px] items-center text-sm text-slate-600">← Properties</Link>
+      <Link href="/field/properties" className="inline-flex min-h-[44px] items-center justify-center text-center text-sm leading-tight text-slate-600">← Properties</Link>
       {error ? <div className="mt-3"><ErrorBanner>{error}</ErrorBanner></div> : null}
       {property && detail && headerProperty ? (
         <div className="mt-3 space-y-4">
@@ -282,7 +282,7 @@ export default function FieldPropertyDetailPage() {
               Occupancy stays as recorded. Changing ops mode does not rewrite Occupied/Vacant.
             </p>
             {isOps && property.customer_id ? (
-              <Link href={`/dashboard/customers/${property.customer_id}`} className="mt-2 inline-flex min-h-[44px] items-center text-sm font-semibold text-[#0f172a]">
+              <Link href={`/dashboard/customers/${property.customer_id}`} className="mt-2 inline-flex min-h-[44px] items-center justify-center text-center text-sm font-semibold leading-tight text-[#0f172a]">
                 Open owner in Admin Portal
               </Link>
             ) : null}
@@ -298,9 +298,9 @@ export default function FieldPropertyDetailPage() {
                 <p className="break-words font-semibold">{detail.tenant.full_name}</p>
                 {detail.tenant.end_date ? <p className="text-xs text-slate-500">Lease ends {detail.tenant.end_date}</p> : null}
                 <div className="mt-1 flex flex-wrap gap-3">
-                  {detail.tenant.phone ? <a className="inline-flex min-h-[44px] items-center font-semibold text-[#e18f0a]" href={`tel:${detail.tenant.phone}`}>Call</a> : null}
+                  {detail.tenant.phone ? <a className="inline-flex min-h-[44px] items-center justify-center text-center font-semibold leading-tight text-[#e18f0a]" href={`tel:${detail.tenant.phone}`}>Call</a> : null}
                   {whatsappHref(detail.tenant.whatsapp || detail.tenant.phone) ? (
-                    <a className="inline-flex min-h-[44px] items-center font-semibold text-[#e18f0a]" href={whatsappHref(detail.tenant.whatsapp || detail.tenant.phone) ?? "#"} target="_blank" rel="noreferrer">WhatsApp</a>
+                    <a className="inline-flex min-h-[44px] items-center justify-center text-center font-semibold leading-tight text-[#e18f0a]" href={whatsappHref(detail.tenant.whatsapp || detail.tenant.phone) ?? "#"} target="_blank" rel="noreferrer">WhatsApp</a>
                   ) : null}
                 </div>
               </div>
