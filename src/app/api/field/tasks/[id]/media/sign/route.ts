@@ -4,6 +4,7 @@ import { requireFieldSession } from "@/lib/require-field-session";
 import { loadTaskForSession } from "@/lib/field/access";
 import { TASK_MEDIA_BUCKET } from "@/lib/field/constants";
 import { isUuid, jsonError, readJson, sanitizeFilename } from "@/lib/field/http";
+import { guardTaskExecution, readOverride } from "@/lib/field/task-activity";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,6 +21,8 @@ type SignBody = {
   filename?: string;
   contentType?: string;
   kind?: string;
+  override?: boolean;
+  override_reason?: string;
 };
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
@@ -36,6 +39,13 @@ export async function POST(request: Request, { params }: { params: { id: string 
   try {
     const task = await loadTaskForSession(auth.session, params.id);
     if (!task) return jsonError("Task not found.", 404);
+    const gate = await guardTaskExecution({
+      session: auth.session,
+      task,
+      ...readOverride(body),
+      action: "upload",
+    });
+    if (!gate.ok) return jsonError(gate.error, gate.status);
     if (!task.customer_property_id) {
       return jsonError("Attach a property to this task before uploading media.", 400);
     }

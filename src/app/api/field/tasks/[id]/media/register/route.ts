@@ -3,6 +3,7 @@ import { requireFieldSession } from "@/lib/require-field-session";
 import { loadTaskForSession } from "@/lib/field/access";
 import { SIGNED_URL_SECONDS, TASK_MEDIA_BUCKET } from "@/lib/field/constants";
 import { isUuid, jsonError, readJson } from "@/lib/field/http";
+import { guardTaskExecution, readOverride } from "@/lib/field/task-activity";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,6 +11,8 @@ export const dynamic = "force-dynamic";
 type RegisterBody = {
   storage_path?: string;
   kind?: string;
+  override?: boolean;
+  override_reason?: string;
 };
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
@@ -26,8 +29,23 @@ export async function POST(request: Request, { params }: { params: { id: string 
   try {
     const task = await loadTaskForSession(auth.session, params.id);
     if (!task) return jsonError("Task not found.", 404);
+    const gate = await guardTaskExecution({
+      session: auth.session,
+      task,
+      ...readOverride(body),
+      action: "upload",
+    });
+    if (!gate.ok) return jsonError(gate.error, gate.status);
 
     const kind = body?.kind === "document" || body?.kind === "video" ? body.kind : "photo";
+    if (kind === "photo") {
+      await auth.session.supabase
+        .from("task_checklist_items")
+        .update({ outcome: "pass", is_done: true, done_by: auth.session.user.id, done_at: new Date().toISOString() })
+        .eq("task_id", task.id)
+        .eq("item_type", "photo")
+        .eq("is_blocker", true);
+    }
     const { data: attachment, error } = await auth.session.supabase
       .from("task_attachments")
       .insert({

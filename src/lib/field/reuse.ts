@@ -20,7 +20,10 @@ type KeyCustody = {
 
 export function isEmptyReuseValue(value: unknown): boolean {
   if (value == null) return true;
-  if (typeof value === "string") return value.trim() === "" || value.trim() === "{}" || value.trim() === "[]";
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    return trimmed === "" || trimmed === "{}" || trimmed === "[]" || trimmed.toLowerCase() === "null";
+  }
   if (Array.isArray(value)) return value.length === 0;
   if (typeof value === "object") return Object.keys(value as Record<string, unknown>).length === 0;
   return false;

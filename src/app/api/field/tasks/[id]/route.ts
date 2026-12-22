@@ -6,6 +6,9 @@ import { isUuid, jsonError, migrationHint, readJson } from "@/lib/field/http";
 import { TASK_MEDIA_BUCKET, SIGNED_URL_SECONDS } from "@/lib/field/constants";
 import { loadOwnerMap } from "@/lib/field/owners";
 import { displayReuseValue } from "@/lib/field/reuse";
+import { guardTaskExecution, readOverride } from "@/lib/field/task-activity";
+import { createServiceSupabase } from "@/lib/supabase/server";
+import { skippedBlockerCount } from "@/lib/field/execution";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,6 +44,21 @@ export async function GET(_request: Request, { params }: { params: { id: string 
       .select("*")
       .eq("task_id", task.id)
       .maybeSingle();
+
+    const { data: staff } = await auth.session.supabase
+      .from("org_members")
+      .select("user_id, display_name")
+      .eq("organization_id", auth.session.orgId);
+    const staffNames = new Map((staff ?? []).map((row) => [row.user_id, row.display_name]));
+
+    const admin = createServiceSupabase() ?? auth.session.supabase;
+    const { data: activity } = await admin
+      .from("admin_activity_log")
+      .select("id, created_at, actor_email, action, summary")
+      .eq("resource_type", "task")
+      .eq("resource_id", task.id)
+      .order("created_at", { ascending: false })
+      .limit(40);
 
     const propertyId = task.customer_property_id as string | null;
     const properties = propertyId
@@ -97,11 +115,17 @@ export async function GET(_request: Request, { params }: { params: { id: string 
     }
 
     return NextResponse.json({
-      task: withTaskFlags(task),
+      task: {
+        ...withTaskFlags(task),
+        assignee_name: task.assignee_id ? staffNames.get(task.assignee_id) ?? "Staff" : null,
+      },
       checklist: (checklist ?? []).map((item) => ({
         ...item,
         value: displayReuseValue(item.value),
       })),
+      skippedBlockers: skippedBlockerCount(checklist ?? []),
+      activity: activity ?? [],
+      staff: staff ?? [],
       attachments: media,
       visit: visit ?? null,
       property,
@@ -124,6 +148,8 @@ type PatchBody = {
   due_at?: string | null;
   scheduled_at?: string | null;
   status?: string;
+  override?: boolean;
+  override_reason?: string;
 };
 
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
@@ -137,6 +163,13 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   try {
     const task = await loadTaskForSession(auth.session, params.id);
     if (!task) return jsonError("Task not found.", 404);
+    const gate = await guardTaskExecution({
+      session: auth.session,
+      task,
+      ...readOverride(body),
+      action: "save",
+    });
+    if (!gate.ok) return jsonError(gate.error, gate.status);
 
     const updates: Record<string, unknown> = {};
     if (body.internal_notes !== undefined) updates.internal_notes = body.internal_notes;

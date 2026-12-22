@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { TASK_TYPE_TO_STAGE, type StageKey, type TaskType } from "@/lib/field/constants";
-import { reuseValueForSource } from "@/lib/field/reuse";
+import { displayReuseValue, reuseValueForSource } from "@/lib/field/reuse";
+import { remainingBlockers, skippedBlockerCount } from "@/lib/field/execution";
 
 type TemplateItem = {
   label: string;
@@ -86,9 +87,10 @@ export async function instantiateChecklistForTask(options: {
       item_type: item.item_type,
       is_blocker: item.is_blocker,
       reuse_source: item.reuse_source,
-      value: reuseValueForSource(item.reuse_source, property, keys),
+      value: displayReuseValue(reuseValueForSource(item.reuse_source, property, keys)),
       is_done: false,
       sort_order: item.position,
+      outcome: "pending",
     }));
 
     const { error: insertError } = await supabase.from("task_checklist_items").insert(rows);
@@ -143,7 +145,7 @@ export async function blockersRemaining(
   taskId: string,
 ): Promise<number> {
   const [{ data, error }, { count }] = await Promise.all([
-    supabase.from("task_checklist_items").select("id, is_blocker, is_done, item_type").eq("task_id", taskId),
+    supabase.from("task_checklist_items").select("id, is_blocker, is_done, item_type, outcome, exception_reason").eq("task_id", taskId),
     supabase
       .from("task_attachments")
       .select("id", { count: "exact", head: true })
@@ -152,9 +154,17 @@ export async function blockersRemaining(
   ]);
   if (error) throw new Error(error.message);
   const photoCount = count ?? 0;
-  return (data ?? []).filter((item) => {
-    if (!item.is_blocker) return false;
-    if (item.item_type === "photo") return photoCount === 0;
-    return !item.is_done;
-  }).length;
+  return remainingBlockers(data ?? [], photoCount);
+}
+
+export async function skippedBlockers(
+  supabase: SupabaseClient,
+  taskId: string,
+): Promise<number> {
+  const { data, error } = await supabase
+    .from("task_checklist_items")
+    .select("is_blocker, outcome")
+    .eq("task_id", taskId);
+  if (error) throw new Error(error.message);
+  return skippedBlockerCount(data ?? []);
 }

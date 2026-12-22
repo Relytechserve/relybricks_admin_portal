@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireFieldSession } from "@/lib/require-field-session";
 import { loadTaskForSession } from "@/lib/field/access";
-import { blockersRemaining, shouldAdvanceStageOnTaskComplete } from "@/lib/field/checklist";
+import { blockersRemaining, shouldAdvanceStageOnTaskComplete, skippedBlockers } from "@/lib/field/checklist";
+import { guardTaskExecution, readOverride } from "@/lib/field/task-activity";
 import { todayIstDate } from "@/lib/field/dates";
 import { isUuid, jsonError, migrationHint, readJson } from "@/lib/field/http";
 import { advanceVisitScheduleAfterCompletion } from "@/lib/field/schedules";
@@ -15,6 +16,8 @@ type CompleteBody = {
   counts_as_quarterly?: boolean;
   internal_notes?: string | null;
   owner_visible_summary?: string | null;
+  override?: boolean;
+  override_reason?: string;
 };
 
 export async function POST(request: Request, { params }: { params: { id: string } }) {
@@ -27,9 +30,13 @@ export async function POST(request: Request, { params }: { params: { id: string 
   try {
     const task = await loadTaskForSession(auth.session, params.id);
     if (!task) return jsonError("Task not found.", 404);
-    if (!auth.session.isOps && task.assignee_id !== auth.session.user.id) {
-      return jsonError("Only the assignee or ops can complete this task.", 403);
-    }
+    const gate = await guardTaskExecution({
+      session: auth.session,
+      task,
+      ...readOverride(body),
+      action: "complete",
+    });
+    if (!gate.ok) return jsonError(gate.error, gate.status);
     if (task.status === "completed") {
       return NextResponse.json({ task, alreadyCompleted: true });
     }
@@ -39,6 +46,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
     if (remaining > 0) {
       return jsonError(`Complete the ${remaining} blocker checklist item(s) first.`, 400);
     }
+    const skipped = await skippedBlockers(auth.session.supabase, task.id);
 
     const completedAt = new Date().toISOString();
     const updates: Record<string, unknown> = {
@@ -126,10 +134,9 @@ export async function POST(request: Request, { params }: { params: { id: string 
       action: "task_completed",
       resource_type: "task",
       resource_id: task.id,
-      summary: `Completed ${task.task_type}: ${task.title}`,
+      summary: `Completed ${task.task_type}: ${task.title}${skipped ? ` (${skipped} blocker skipped with exception)` : ""}`,
     });
-
-    return NextResponse.json({ task: updated, next_visit_due: nextDue });
+    return NextResponse.json({ task: updated, next_visit_due: nextDue, skipped_blockers: skipped });
   } catch (err) {
     return jsonError(err instanceof Error ? migrationHint(err.message) : "Could not complete task.", 500);
   }
