@@ -41,11 +41,26 @@ export async function getFieldSession(): Promise<
     return { ok: false, status: 401, error: "You must be signed in as staff." };
   }
 
-  const { data: membership } = await supabase
+  const { data: memberships } = await supabase
     .from("org_members")
-    .select("organization_id, role, display_name, is_active")
+    .select("organization_id, role, display_name, is_active, created_at")
     .eq("user_id", user.id)
+    .order("created_at", { ascending: true })
+    .limit(10);
+
+  const { data: relybricks } = await supabase
+    .from("organizations")
+    .select("id")
+    .eq("slug", "relybricks")
     .maybeSingle();
+
+  const membership =
+    (memberships ?? []).find(
+      (row) => row.is_active && row.organization_id === relybricks?.id,
+    ) ??
+    (memberships ?? []).find((row) => row.is_active) ??
+    (memberships ?? [])[0] ??
+    null;
 
   if (membership) {
     if (!membership.is_active || !isOrgRole(membership.role)) {

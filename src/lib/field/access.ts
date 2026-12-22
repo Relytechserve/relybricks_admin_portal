@@ -23,7 +23,16 @@ export async function canAccessProperty(session: FieldSession, propertyId: strin
     .eq("id", propertyId)
     .eq("primary_pm_id", session.user.id)
     .maybeSingle();
-  return !!data;
+  if (data) return true;
+
+  const { data: assignedTask } = await session.supabase
+    .from("tasks")
+    .select("id")
+    .eq("customer_property_id", propertyId)
+    .eq("assignee_id", session.user.id)
+    .limit(1)
+    .maybeSingle();
+  return !!assignedTask;
 }
 
 export async function canAccessTask(

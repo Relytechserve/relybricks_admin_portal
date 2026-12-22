@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OpsMode } from "@/lib/field/constants";
-import { addMonthsUtc, todayUtcDate } from "@/lib/field/dates";
+import { addMonthsUtc, todayIstDate } from "@/lib/field/dates";
 
 export function cadenceForOpsMode(
   opsMode: OpsMode | null | undefined,
@@ -44,7 +44,7 @@ export async function syncVisitSchedule(options: {
   const nextDue =
     options.nextVisitDue ||
     existing?.next_due_date ||
-    addMonthsUtc(todayUtcDate(), cadence);
+    addMonthsUtc(todayIstDate(), cadence);
 
   if (existing?.id) {
     const { error } = await options.supabase
@@ -61,7 +61,7 @@ export async function syncVisitSchedule(options: {
       organization_id: options.orgId,
       customer_property_id: options.propertyId,
       cadence_months: cadence,
-      anchor_date: todayUtcDate(),
+      anchor_date: todayIstDate(),
       next_due_date: nextDue,
       is_active: true,
     });

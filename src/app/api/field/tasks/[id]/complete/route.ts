@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { requireFieldSession } from "@/lib/require-field-session";
 import { loadTaskForSession } from "@/lib/field/access";
-import { blockersRemaining } from "@/lib/field/checklist";
-import { todayUtcDate } from "@/lib/field/dates";
+import { blockersRemaining, shouldAdvanceStageOnTaskComplete } from "@/lib/field/checklist";
+import { todayIstDate } from "@/lib/field/dates";
 import { isUuid, jsonError, migrationHint, readJson } from "@/lib/field/http";
 import { advanceVisitScheduleAfterCompletion } from "@/lib/field/schedules";
+import { createServiceSupabase } from "@/lib/supabase/server";
+import { recordAdminActivity } from "@/lib/record-admin-activity";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,6 +27,9 @@ export async function POST(request: Request, { params }: { params: { id: string 
   try {
     const task = await loadTaskForSession(auth.session, params.id);
     if (!task) return jsonError("Task not found.", 404);
+    if (!auth.session.isOps && task.assignee_id !== auth.session.user.id) {
+      return jsonError("Only the assignee or ops can complete this task.", 403);
+    }
     if (task.status === "completed") {
       return NextResponse.json({ task, alreadyCompleted: true });
     }
@@ -54,11 +59,9 @@ export async function POST(request: Request, { params }: { params: { id: string 
       .single();
     if (error) return jsonError(error.message, 500);
 
-    const { data: visit } = await auth.session.supabase
-      .from("visits")
-      .select("*")
-      .eq("task_id", task.id)
-      .maybeSingle();
+    const admin = createServiceSupabase() ?? auth.session.supabase;
+
+    const { data: visit } = await admin.from("visits").select("*").eq("task_id", task.id).maybeSingle();
 
     let countsAsQuarterly = visit?.counts_as_quarterly === true;
     if (task.task_type === "inspection_adhoc") {
@@ -69,7 +72,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
 
     let nextDue: string | null = null;
     if (visit) {
-      const { error: visitError } = await auth.session.supabase
+      const { error: visitError } = await admin
         .from("visits")
         .update({
           completed_at: completedAt,
@@ -80,36 +83,51 @@ export async function POST(request: Request, { params }: { params: { id: string 
         })
         .eq("id", visit.id);
       if (visitError) return jsonError(migrationHint(visitError.message), 500);
+    } else if (task.customer_property_id && task.task_type === "inspection_adhoc") {
+      await admin.from("visits").insert({
+        organization_id: task.organization_id,
+        task_id: task.id,
+        customer_property_id: task.customer_property_id,
+        visit_kind: "adhoc",
+        started_at: task.started_at ?? completedAt,
+        completed_at: completedAt,
+        counts_as_quarterly: countsAsQuarterly,
+        internal_notes: body.internal_notes ?? task.internal_notes,
+        owner_summary: body.owner_visible_summary ?? task.owner_visible_summary,
+      });
     }
 
     if (countsAsQuarterly && task.customer_property_id) {
       nextDue = await advanceVisitScheduleAfterCompletion({
-        supabase: auth.session.supabase,
+        supabase: admin,
         propertyId: task.customer_property_id,
-        completedOn: todayUtcDate(),
+        completedOn: todayIstDate(),
       });
       if (visit) {
-        await auth.session.supabase
-          .from("visits")
-          .update({ next_due_after: nextDue })
-          .eq("id", visit.id);
+        await admin.from("visits").update({ next_due_after: nextDue }).eq("id", visit.id);
       }
     }
 
-    if (task.customer_property_id && task.stage_key) {
-      const { data: items } = await auth.session.supabase
-        .from("task_checklist_items")
-        .select("is_blocker, is_done")
-        .eq("task_id", task.id);
-      const blockersDone = (items ?? []).every((item) => !item.is_blocker || item.is_done);
-      if (blockersDone) {
-        await auth.session.supabase
-          .from("property_stages")
-          .update({ status: "completed", completed_at: completedAt })
-          .eq("customer_property_id", task.customer_property_id)
-          .eq("stage_key", task.stage_key);
-      }
+    if (
+      task.customer_property_id &&
+      task.stage_key &&
+      shouldAdvanceStageOnTaskComplete(task.task_type, task.stage_key)
+    ) {
+      await admin
+        .from("property_stages")
+        .update({ status: "completed", completed_at: completedAt })
+        .eq("customer_property_id", task.customer_property_id)
+        .eq("stage_key", task.stage_key);
     }
+
+    await recordAdminActivity(admin, {
+      actor_user_id: auth.session.user.id,
+      actor_email: auth.session.email,
+      action: "task_completed",
+      resource_type: "task",
+      resource_id: task.id,
+      summary: `Completed ${task.task_type}: ${task.title}`,
+    });
 
     return NextResponse.json({ task: updated, next_visit_due: nextDue });
   } catch (err) {

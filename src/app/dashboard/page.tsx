@@ -24,6 +24,7 @@ import {
   Cell,
   Tooltip,
 } from "recharts";
+import OpsSnapshotCard from "@/components/dashboard/OpsSnapshotCard";
 
 type CustomerSummary = {
   status: string;
@@ -818,6 +819,8 @@ export default function AdminDashboardPage() {
           </ul>
         </div>
       </div>
+
+      <OpsSnapshotCard />
 
       <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="bg-white rounded-xl border border-amber-200 p-4">

@@ -25,13 +25,15 @@ export default function FieldShell({
   return (
     <div className="min-h-screen bg-[#f8fafc] text-slate-900 pb-24">
       <header className="sticky top-0 z-20 bg-[#0f172a] text-white px-4 py-4 shadow">
-        <p className="text-[11px] uppercase tracking-[0.18em] text-amber-400">Relybricks Field</p>
-        <h1 className="text-xl font-semibold mt-1">{title}</h1>
-        {subtitle ? <p className="text-sm text-slate-300 mt-1">{subtitle}</p> : null}
+        <div className="max-w-lg md:max-w-5xl mx-auto">
+          <p className="text-[11px] uppercase tracking-[0.18em] text-amber-400">Relybricks Field</p>
+          <h1 className="text-xl font-semibold mt-1">{title}</h1>
+          {subtitle ? <p className="text-sm text-slate-300 mt-1">{subtitle}</p> : null}
+        </div>
       </header>
-      <main className="px-4 py-4 max-w-lg mx-auto">{children}</main>
+      <main className="px-4 py-4 max-w-lg md:max-w-5xl mx-auto">{children}</main>
       <nav className="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200">
-        <div className="max-w-lg mx-auto grid grid-cols-4">
+        <div className="max-w-lg md:max-w-5xl mx-auto grid grid-cols-4">
           {TABS.map((tab) => {
             const active =
               tab.href === "/field"

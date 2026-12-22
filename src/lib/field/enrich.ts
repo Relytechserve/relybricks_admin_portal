@@ -17,10 +17,13 @@ export type PropertySummary = {
   next_visit_due: string | null;
   visit_cadence_months: number | null;
   days_vacant: number | null;
+  customer_id?: string | null;
+  target_rent?: number | null;
+  rental_value?: number | null;
 };
 
 const PROPERTY_SUMMARY_SELECT =
-  "id, full_address, city, area, property_bhk, property_sqft, property_furnishing, property_status, ops_mode, vacant_since, zone_id, primary_pm_id, next_visit_due, visit_cadence_months";
+  "id, customer_id, full_address, city, area, property_bhk, property_sqft, property_furnishing, property_status, ops_mode, vacant_since, zone_id, primary_pm_id, next_visit_due, visit_cadence_months, target_rent, rental_value";
 
 export async function loadPropertyMap(
   supabase: SupabaseClient,

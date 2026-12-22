@@ -4,6 +4,8 @@ import { loadTaskForSession } from "@/lib/field/access";
 import { loadKeyMap, loadPropertyMap, withTaskFlags } from "@/lib/field/enrich";
 import { isUuid, jsonError, migrationHint, readJson } from "@/lib/field/http";
 import { TASK_MEDIA_BUCKET, SIGNED_URL_SECONDS } from "@/lib/field/constants";
+import { loadOwnerMap } from "@/lib/field/owners";
+import { displayReuseValue } from "@/lib/field/reuse";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,8 +25,8 @@ export async function GET(_request: Request, { params }: { params: { id: string 
           .from("task_checklist_items")
           .select("*")
           .eq("task_id", task.id)
-          .order("created_at", { ascending: true })
-          .order("label", { ascending: true }),
+          .order("sort_order", { ascending: true })
+          .order("created_at", { ascending: true }),
         auth.session.supabase
           .from("task_attachments")
           .select("*")
@@ -45,6 +47,43 @@ export async function GET(_request: Request, { params }: { params: { id: string 
       ? await loadPropertyMap(auth.session.supabase, [propertyId])
       : new Map();
     const keys = propertyId ? await loadKeyMap(auth.session.supabase, [propertyId]) : new Map();
+    const property = propertyId ? properties.get(propertyId) ?? null : null;
+    const owners = property?.customer_id
+      ? await loadOwnerMap(auth.session.supabase, [property.customer_id])
+      : new Map();
+    const owner = property?.customer_id ? owners.get(property.customer_id) ?? null : null;
+    if (owner?.archived_at) return jsonError("Task not found.", 404);
+
+    const { data: previousVisits } = propertyId
+      ? await auth.session.supabase
+          .from("visits")
+          .select("id, visit_kind, completed_at, owner_summary, internal_notes, task_id")
+          .eq("customer_property_id", propertyId)
+          .not("completed_at", "is", null)
+          .neq("task_id", task.id)
+          .order("completed_at", { ascending: false })
+          .limit(3)
+      : { data: [] };
+
+    const previous = [];
+    for (const visitRow of previousVisits ?? []) {
+      const { data: priorAttachments } = visitRow.task_id
+        ? await auth.session.supabase
+            .from("task_attachments")
+            .select("id, storage_path, kind")
+            .eq("task_id", visitRow.task_id)
+            .eq("kind", "photo")
+            .limit(6)
+        : { data: [] };
+      const photos = [];
+      for (const attachment of priorAttachments ?? []) {
+        const { data: signed } = await auth.session.supabase.storage
+          .from(TASK_MEDIA_BUCKET)
+          .createSignedUrl(attachment.storage_path, SIGNED_URL_SECONDS);
+        photos.push({ ...attachment, signedUrl: signed?.signedUrl ?? null });
+      }
+      previous.push({ ...visitRow, photos });
+    }
 
     const media = [];
     for (const attachment of attachments ?? []) {
@@ -59,10 +98,15 @@ export async function GET(_request: Request, { params }: { params: { id: string 
 
     return NextResponse.json({
       task: withTaskFlags(task),
-      checklist: checklist ?? [],
+      checklist: (checklist ?? []).map((item) => ({
+        ...item,
+        value: displayReuseValue(item.value),
+      })),
       attachments: media,
       visit: visit ?? null,
-      property: propertyId ? properties.get(propertyId) ?? null : null,
+      property,
+      owner,
+      previousVisits: previous,
       keys: propertyId ? keys.get(propertyId) ?? null : null,
     });
   } catch (err) {

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { OPEN_TASK_STATUSES, VISIT_GENERATION_HORIZON_DAYS } from "@/lib/field/constants";
-import { addDaysUtc, todayUtcDate } from "@/lib/field/dates";
+import { addDaysUtc, todayIstDate } from "@/lib/field/dates";
 import { instantiateChecklistForTask } from "@/lib/field/checklist";
 
 export type VisitGenerationResult = {
@@ -23,7 +23,7 @@ export async function generateDueVisitTasks(options: {
   orgId?: string;
   today?: string;
 }): Promise<VisitGenerationResult> {
-  const today = options.today ?? todayUtcDate();
+  const today = options.today ?? todayIstDate();
   const horizon = addDaysUtc(today, VISIT_GENERATION_HORIZON_DAYS);
 
   let query = options.supabase
@@ -100,7 +100,7 @@ async function createVisitTaskIfNeeded(
     assigneeId = assignment?.pm_user_id ?? null;
   }
 
-  const dueDate = schedule.next_due_date ?? todayUtcDate();
+  const dueDate = schedule.next_due_date ?? todayIstDate();
   const titlePrefix = taskType === "inspection_vacant" ? "Vacant care visit" : "Quarterly visit";
   const address = property.full_address ? ` · ${property.full_address}` : "";
 
@@ -114,7 +114,7 @@ async function createVisitTaskIfNeeded(
       title: `${titlePrefix}${address}`,
       assignee_id: assigneeId,
       status: "open",
-      priority: dueDate < todayUtcDate() ? "high" : "normal",
+      priority: dueDate < todayIstDate() ? "high" : "normal",
       due_at: `${dueDate}T09:00:00.000Z`,
       scheduled_at: `${dueDate}T09:00:00.000Z`,
       source: "schedule",

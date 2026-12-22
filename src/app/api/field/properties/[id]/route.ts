@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
-import { requireFieldSession } from "@/lib/require-field-session";
+import { requireFieldSession, requireOpsSession } from "@/lib/require-field-session";
 import { canAccessProperty } from "@/lib/field/access";
 import { OPS_MODES, type OpsMode } from "@/lib/field/constants";
 import { daysVacant } from "@/lib/field/dates";
 import { isUuid, jsonError, migrationHint, readJson } from "@/lib/field/http";
 import { cadenceForOpsMode, syncVisitSchedule } from "@/lib/field/schedules";
+import { loadOwnerMap } from "@/lib/field/owners";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,6 +29,12 @@ export async function GET(_request: Request, { params }: { params: { id: string 
     if (error) return jsonError(migrationHint(error.message), 500);
     if (!property) return jsonError("Property not found.", 404);
 
+    const owners = property.customer_id
+      ? await loadOwnerMap(auth.session.supabase, [property.customer_id])
+      : new Map();
+    const owner = property.customer_id ? owners.get(property.customer_id) ?? null : null;
+    if (owner?.archived_at) return jsonError("Property not found.", 404);
+
     const [
       { data: keys },
       { data: events },
@@ -36,6 +43,7 @@ export async function GET(_request: Request, { params }: { params: { id: string 
       { data: schedule },
       { data: zone },
       { data: checklistTasks },
+      { data: staff },
     ] = await Promise.all([
       auth.session.supabase.from("key_custody").select("*").eq("customer_property_id", params.id).maybeSingle(),
       auth.session.supabase
@@ -68,7 +76,13 @@ export async function GET(_request: Request, { params }: { params: { id: string 
         .eq("customer_property_id", params.id)
         .order("created_at", { ascending: false })
         .limit(20),
+      auth.session.supabase
+        .from("org_members")
+        .select("user_id, display_name, role")
+        .eq("organization_id", auth.session.orgId),
     ]);
+
+    const staffNames = new Map((staff ?? []).map((row) => [row.user_id, row.display_name || row.role]));
 
     const stageProgress = [];
     for (const stage of stages ?? []) {
@@ -88,11 +102,21 @@ export async function GET(_request: Request, { params }: { params: { id: string 
     }
 
     return NextResponse.json({
-      property: { ...property, days_vacant: daysVacant(property.vacant_since) },
+      property: {
+        ...property,
+        days_vacant: daysVacant(property.vacant_since),
+        display_rent: property.target_rent ?? property.rental_value ?? null,
+        needs_mode: property.property_status === "Vacant" && !property.ops_mode,
+        primary_pm_name: property.primary_pm_id ? staffNames.get(property.primary_pm_id) ?? null : null,
+      },
+      owner,
       keys: keys ?? null,
       keyEvents: events ?? [],
       stages: stageProgress,
-      assignments: assignments ?? [],
+      assignments: (assignments ?? []).map((assignment) => ({
+        ...assignment,
+        pm_name: staffNames.get(assignment.pm_user_id) ?? "Staff",
+      })),
       schedule: schedule ?? null,
       zone: zone ?? null,
       recentTasks: checklistTasks ?? [],
@@ -112,10 +136,11 @@ type PatchBody = {
   appliances?: unknown;
   owner_preferences?: string | null;
   zone_id?: string | null;
+  primary_pm_id?: string | null;
 };
 
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
-  const auth = await requireFieldSession();
+  const auth = await requireOpsSession();
   if (!auth.ok) return auth.response;
   if (!isUuid(params.id)) return jsonError("Invalid property id.", 400);
 
@@ -125,10 +150,6 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   try {
     const allowed = await canAccessProperty(auth.session, params.id);
     if (!allowed) return jsonError("Property not found.", 404);
-
-    if (!auth.session.isOps && (body.zone_id !== undefined)) {
-      return jsonError("Only ops can change the zone.", 403);
-    }
 
     const updates: Record<string, unknown> = {};
     if (body.ops_mode !== undefined) {
@@ -148,6 +169,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     if (body.appliances !== undefined) updates.appliances = body.appliances ?? [];
     if (body.owner_preferences !== undefined) updates.owner_preferences = body.owner_preferences;
     if (body.zone_id !== undefined) updates.zone_id = body.zone_id || null;
+    if (body.primary_pm_id !== undefined) updates.primary_pm_id = body.primary_pm_id || null;
 
     if (Object.keys(updates).length === 0) return jsonError("No property fields to update.", 400);
 
@@ -156,7 +178,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
       .update(updates)
       .eq("id", params.id)
       .select(
-        "id, ops_mode, visit_cadence_months, next_visit_due, vacant_since, target_rent, amenities, appliances, owner_preferences, zone_id, primary_pm_id",
+        "id, property_status, ops_mode, visit_cadence_months, next_visit_due, vacant_since, target_rent, rental_value, amenities, appliances, owner_preferences, zone_id, primary_pm_id",
       )
       .single();
     if (error) return jsonError(migrationHint(error.message), 500);

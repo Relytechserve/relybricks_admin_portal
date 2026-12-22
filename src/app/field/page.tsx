@@ -5,6 +5,7 @@ import Link from "next/link";
 import FieldShell, { Banner, EmptyState } from "@/components/field/FieldShell";
 import { fieldFetch, formatDate, formatWhen } from "@/lib/field/client";
 import { ROLE_LABELS, TASK_TYPE_LABELS, type OrgRole, type TaskType } from "@/lib/field/constants";
+import { splitMyDayTasks } from "@/lib/field/dates";
 
 type Session = {
   user: { displayName: string };
@@ -20,7 +21,14 @@ type TaskCard = {
   due_at: string | null;
   scheduled_at: string | null;
   overdue: boolean;
-  property: { full_address: string | null; area: string | null; property_bhk: string | null } | null;
+  owner_name: string | null;
+  assignee_name?: string;
+  property: {
+    full_address: string | null;
+    area: string | null;
+    property_bhk: string | null;
+    property_status: string | null;
+  } | null;
   keys: { holder_type: string; holder_name: string | null } | null;
 };
 
@@ -30,7 +38,6 @@ export default function FieldMyDayPage() {
   const [tasks, setTasks] = useState<TaskCard[]>([]);
   const [zoneCount, setZoneCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
 
   const load = useCallback(async () => {
@@ -54,17 +61,16 @@ export default function FieldMyDayPage() {
     void load();
   }, [load]);
 
-  const overdue = tasks.filter((task) => task.overdue);
-  const todayOnly = tasks.filter((task) => !task.overdue || task.status === "in_progress");
+  const split = splitMyDayTasks(tasks);
+  const overdue = split.overdue;
+  const todayOnly = split.today;
 
   async function startTask(id: string) {
-    setBusyId(id);
     try {
       await fieldFetch(`/api/field/tasks/${id}/start`, { method: "POST" });
       window.location.href = `/field/tasks/${id}`;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not start task.");
-      setBusyId(null);
     }
   }
 
@@ -82,15 +88,68 @@ export default function FieldMyDayPage() {
 
   const zoneLabel = zones[0]?.name ?? (session?.isOps ? "All zones" : "No zone yet");
   const dateLabel = new Date().toLocaleDateString("en-GB", {
+    timeZone: "Asia/Kolkata",
     weekday: "short",
     day: "numeric",
     month: "short",
   });
 
+  function renderCard(task: TaskCard) {
+    return (
+      <article key={task.id} className="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
+        <p className="text-xs font-semibold uppercase tracking-wide text-[#e18f0a]">
+          {TASK_TYPE_LABELS[task.task_type] ?? task.task_type}
+        </p>
+        <h2 className="font-semibold mt-1">{task.title}</h2>
+        <p className="text-sm text-slate-600 mt-1">
+          {task.owner_name ? `${task.owner_name} · ` : ""}
+          {task.property?.full_address ?? "No property"}
+          {task.property?.property_status ? ` · ${task.property.property_status}` : ""}
+        </p>
+        <p className="text-xs text-slate-500 mt-1">
+          {formatWhen(task.scheduled_at ?? task.due_at)}
+          {task.due_at ? ` · due ${formatDate(task.due_at)}` : ""}
+          {task.overdue ? " · overdue" : ""}
+          {task.assignee_name ? ` · ${task.assignee_name}` : ""}
+        </p>
+        {task.keys ? (
+          <p className="text-xs text-slate-500 mt-1">
+            Keys: {task.keys.holder_type}
+            {task.keys.holder_name ? ` (${task.keys.holder_name})` : ""}
+          </p>
+        ) : null}
+        <div className="mt-3 flex gap-2">
+          {task.status === "in_progress" ? (
+            <Link
+              href={`/field/tasks/${task.id}`}
+              className="flex-1 text-center rounded-xl bg-[#0f172a] text-white py-2 text-sm font-semibold"
+            >
+              Continue
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void startTask(task.id)}
+              className="flex-1 rounded-xl bg-[#e18f0a] text-[#0f172a] py-2 text-sm font-semibold"
+            >
+              Start
+            </button>
+          )}
+          <Link
+            href={`/field/tasks/${task.id}`}
+            className="flex-1 text-center rounded-xl border border-slate-300 py-2 text-sm font-semibold"
+          >
+            Open to complete
+          </Link>
+        </div>
+      </article>
+    );
+  }
+
   return (
     <FieldShell
       title={session?.user.displayName ?? "My Day"}
-      subtitle={`${dateLabel} · ${ROLE_LABELS[session?.orgRole ?? "field_pm"]} · Zone: ${zoneLabel}`}
+      subtitle={`${dateLabel} IST · ${ROLE_LABELS[session?.orgRole ?? "field_pm"]} · Zone: ${zoneLabel}`}
     >
       {error ? <Banner>{error}</Banner> : null}
 
@@ -98,8 +157,8 @@ export default function FieldMyDayPage() {
         <Banner>
           <p className="font-semibold">Quick start</p>
           <p className="mt-1">
-            Production starts with no zones or tasks. Create a zone, assign a property, add a task, or
-            run the visit generator.
+            Create a zone, assign a property, add a task, or run the visit generator. Vacant properties
+            still need an ops mode before care visits can be scheduled.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Link href="/field/properties" className="rounded-lg bg-[#0f172a] text-white px-3 py-1.5 text-xs font-semibold">
@@ -137,59 +196,19 @@ export default function FieldMyDayPage() {
           body="When visits and tasks are assigned, they will show up here for the day."
         />
       ) : (
-        <div className="space-y-3">
-          {tasks.map((task) => (
-            <article key={task.id} className="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[#e18f0a]">
-                    {TASK_TYPE_LABELS[task.task_type] ?? task.task_type}
-                  </p>
-                  <h2 className="font-semibold mt-1">{task.title}</h2>
-                  <p className="text-sm text-slate-600 mt-1">
-                    {task.property?.full_address ?? "No property"}
-                    {task.property?.property_bhk ? ` · ${task.property.property_bhk} BHK` : ""}
-                  </p>
-                  <p className="text-xs text-slate-500 mt-1">
-                    {formatWhen(task.scheduled_at ?? task.due_at)}
-                    {task.due_at ? ` · due ${formatDate(task.due_at)}` : ""}
-                    {task.overdue ? " · overdue" : ""}
-                  </p>
-                  {task.keys ? (
-                    <p className="text-xs text-slate-500 mt-1">
-                      Keys: {task.keys.holder_type}
-                      {task.keys.holder_name ? ` (${task.keys.holder_name})` : ""}
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-              <div className="mt-3 flex gap-2">
-                {task.status === "in_progress" ? (
-                  <Link
-                    href={`/field/tasks/${task.id}`}
-                    className="flex-1 text-center rounded-xl bg-[#0f172a] text-white py-2 text-sm font-semibold"
-                  >
-                    Resume
-                  </Link>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={busyId === task.id}
-                    onClick={() => void startTask(task.id)}
-                    className="flex-1 rounded-xl bg-[#e18f0a] text-[#0f172a] py-2 text-sm font-semibold disabled:opacity-60"
-                  >
-                    {busyId === task.id ? "Starting…" : "Start"}
-                  </button>
-                )}
-                <Link
-                  href={`/field/tasks/${task.id}`}
-                  className="flex-1 text-center rounded-xl border border-slate-300 py-2 text-sm font-semibold"
-                >
-                  {task.status === "in_progress" ? "Complete" : "Open"}
-                </Link>
-              </div>
-            </article>
-          ))}
+        <div className="space-y-6">
+          {todayOnly.length > 0 ? (
+            <section className="space-y-3">
+              <h2 className="text-sm font-semibold text-slate-700">Today</h2>
+              {todayOnly.map(renderCard)}
+            </section>
+          ) : null}
+          {overdue.length > 0 ? (
+            <section className="space-y-3">
+              <h2 className="text-sm font-semibold text-amber-800">Overdue</h2>
+              {overdue.map(renderCard)}
+            </section>
+          ) : null}
         </div>
       )}
     </FieldShell>

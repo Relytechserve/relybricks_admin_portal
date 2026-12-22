@@ -14,6 +14,7 @@ import { refreshCustomerNextRenewalFromProperties } from "@/lib/customer-renewal
 import { computeLifecycleStage } from "@/lib/lifecycle-stage";
  import { resolveTierPriceForCity } from "@/lib/subscription-tier-pricing";
  import AddPropertyTransactionForm from "./AddPropertyTransactionForm";
+ import PropertyOpsStrip from "@/components/dashboard/PropertyOpsStrip";
 
  type Customer = {
    id: string;
@@ -759,6 +760,7 @@ function joinName(title: string, first: string, last: string): string {
       resourceId: id,
       summary: `Added property for ${form?.name ?? "customer"}`,
     });
+    setPropertySaveSuccess(true);
    }
 
    async function handleSaveProperty(prop: CustomerProperty) {
@@ -1567,6 +1569,7 @@ function joinName(title: string, first: string, last: string): string {
                                  {formatDate(prop.next_renewal_date ?? null) ?? "Not set"}
                                </span>
                              </p>
+                             <PropertyOpsStrip propertyId={prop.id} />
                            </div>
                          </div>
                          <span className="text-[10px] uppercase tracking-wide text-stone-400 shrink-0">

@@ -13,6 +13,7 @@ export const TASK_TYPES = [
   "inspection_vacant",
   "maintenance",
   "follow_up",
+  "move_out",
 ] as const;
 export type TaskType = (typeof TASK_TYPES)[number];
 
@@ -30,6 +31,7 @@ export type KeyHolderType = (typeof KEY_HOLDER_TYPES)[number];
 
 export const STAGE_KEYS = [
   "onboarding",
+  "assessment",
   "marketing",
   "viewing",
   "background_checks",
@@ -49,8 +51,8 @@ export const TASK_TYPE_TO_STAGE: Partial<Record<TaskType, StageKey>> = {
   agreement: "agreement",
   handover: "key_handover",
   inspection_quarterly: "inspection_quarterly",
-  inspection_adhoc: "inspection_quarterly",
   inspection_vacant: "inspection_vacant",
+  move_out: "move_out",
 };
 
 export const TASK_TYPE_LABELS: Record<TaskType, string> = {
@@ -65,6 +67,54 @@ export const TASK_TYPE_LABELS: Record<TaskType, string> = {
   inspection_vacant: "Vacant care visit",
   maintenance: "Maintenance",
   follow_up: "Follow-up",
+  move_out: "Move-out",
+};
+
+export const STAGE_LABELS: Record<StageKey, string> = {
+  onboarding: "Onboarding",
+  assessment: "Assessment",
+  marketing: "Marketing",
+  viewing: "Viewings",
+  background_checks: "Vetting",
+  agreement: "Agreement",
+  key_handover: "Handover",
+  inspection_quarterly: "Quarterly inspection",
+  inspection_vacant: "Vacant care",
+  move_out: "Move-out",
+};
+
+export const PROPERTY_TASK_TYPES: TaskType[] = [
+  "onboarding",
+  "listing",
+  "viewing",
+  "bgv",
+  "agreement",
+  "handover",
+  "inspection_quarterly",
+  "inspection_adhoc",
+  "inspection_vacant",
+  "maintenance",
+  "follow_up",
+  "move_out",
+];
+
+export const AMENITY_OPTIONS = [
+  "Lift",
+  "Covered Parking",
+  "Power Backup",
+  "Security",
+  "Gym",
+  "Pool",
+  "Modular Kitchen",
+  "Piped Gas",
+  "Balcony",
+  "CCTV",
+] as const;
+
+export const STAFF_SORT_ORDER: Record<OrgRole, number> = {
+  field_pm: 0,
+  ops_manager: 1,
+  org_admin: 2,
 };
 
 export const OPEN_TASK_STATUSES: TaskStatus[] = ["open", "in_progress", "blocked"];

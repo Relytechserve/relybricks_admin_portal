@@ -10,9 +10,10 @@ import {
   type TaskType,
 } from "@/lib/field/constants";
 import { instantiateChecklistForTask } from "@/lib/field/checklist";
-import { isOverdue, isTodayStamp, todayUtcDate } from "@/lib/field/dates";
+import { splitMyDayTasks } from "@/lib/field/dates";
 import { loadKeyMap, loadPropertyMap, withTaskFlags } from "@/lib/field/enrich";
 import { isUuid, jsonError, migrationHint, readJson } from "@/lib/field/http";
+import { loadOwnerMap } from "@/lib/field/owners";
 import { visitKindForTaskType } from "@/lib/field/visits";
 
 export const runtime = "nodejs";
@@ -36,8 +37,11 @@ export async function GET(request: Request) {
     const overdue = url.searchParams.get("overdue") === "1";
     const mine = url.searchParams.get("mine") === "1";
     const view = url.searchParams.get("view");
+    const review = url.searchParams.get("review") === "1";
 
-    if (status && (TASK_STATUSES as readonly string[]).includes(status)) {
+    if (review) {
+      query = query.eq("status", "completed");
+    } else if (status && (TASK_STATUSES as readonly string[]).includes(status)) {
       query = query.eq("status", status);
     }
     if (type && (TASK_TYPES as readonly string[]).includes(type)) {
@@ -63,23 +67,8 @@ export async function GET(request: Request) {
     if (overdue) tasks = tasks.filter((task) => task.overdue);
 
     if (view === "myday") {
-      const today = todayUtcDate();
-      const todayTasks = tasks.filter((task) => {
-        if (task.status === "completed" || task.status === "cancelled") return false;
-        return (
-          task.status === "in_progress" ||
-          isTodayStamp(task.scheduled_at, today) ||
-          isTodayStamp(task.due_at, today)
-        );
-      });
-      const overdueTasks = tasks.filter(
-        (task) =>
-          task.status !== "completed" &&
-          task.status !== "cancelled" &&
-          isOverdue(task.due_at, task.status) &&
-          !todayTasks.some((todayTask) => todayTask.id === task.id),
-      );
-      tasks = [...todayTasks, ...overdueTasks];
+      const split = splitMyDayTasks(tasks);
+      tasks = [...split.today, ...split.overdue];
     }
 
     const propertyIds = tasks
@@ -87,14 +76,51 @@ export async function GET(request: Request) {
       .filter((id): id is string => !!id);
     const properties = await loadPropertyMap(session.supabase, propertyIds);
     const keys = await loadKeyMap(session.supabase, propertyIds);
+    const owners = await loadOwnerMap(
+      session.supabase,
+      Array.from(properties.values())
+        .map((property) => property.customer_id)
+        .filter((id): id is string => !!id),
+    );
 
-    return NextResponse.json({
-      tasks: tasks.map((task) => ({
-        ...task,
-        property: task.customer_property_id ? properties.get(task.customer_property_id) ?? null : null,
-        keys: task.customer_property_id ? keys.get(task.customer_property_id) ?? null : null,
-      })),
-    });
+    const { data: staff } = await session.supabase
+      .from("org_members")
+      .select("user_id, display_name")
+      .eq("organization_id", session.orgId);
+    const staffNames = new Map((staff ?? []).map((row) => [row.user_id, row.display_name]));
+
+    const photoCounts = new Map<string, number>();
+    if (review && tasks.length > 0) {
+      const { data: attachments } = await session.supabase
+        .from("task_attachments")
+        .select("task_id, kind")
+        .in(
+          "task_id",
+          tasks.map((task) => task.id),
+        );
+      for (const attachment of attachments ?? []) {
+        if (attachment.kind !== "photo") continue;
+        photoCounts.set(attachment.task_id, (photoCounts.get(attachment.task_id) ?? 0) + 1);
+      }
+    }
+
+    const visible = tasks
+      .map((task) => {
+        const property = task.customer_property_id ? properties.get(task.customer_property_id) ?? null : null;
+        const owner = property?.customer_id ? owners.get(property.customer_id) ?? null : null;
+        return {
+          ...task,
+          property,
+          owner,
+          owner_name: owner?.name ?? null,
+          keys: task.customer_property_id ? keys.get(task.customer_property_id) ?? null : null,
+          assignee_name: task.assignee_id ? staffNames.get(task.assignee_id) ?? "Staff" : "Unassigned",
+          photo_count: photoCounts.get(task.id) ?? 0,
+        };
+      })
+      .filter((task) => !task.owner?.archived_at);
+
+    return NextResponse.json({ tasks: visible });
   } catch (err) {
     return jsonError(err instanceof Error ? migrationHint(err.message) : "Could not load tasks.", 500);
   }
@@ -129,15 +155,35 @@ export async function POST(request: Request) {
 
   const propertyId = body.customer_property_id?.trim() || null;
   if (propertyId && !isUuid(propertyId)) return jsonError("Invalid property id.", 400);
+  if (!propertyId && taskType !== "follow_up") {
+    return jsonError("Choose a property for this task.", 400);
+  }
 
   const priority = (body.priority ?? "normal") as TaskPriority;
   if (!(TASK_PRIORITIES as readonly string[]).includes(priority)) {
     return jsonError("Invalid priority.", 400);
   }
 
-  const stageKey = body.stage_key || TASK_TYPE_TO_STAGE[taskType] || null;
+  const stageKey =
+    taskType === "inspection_adhoc" ? null : body.stage_key || TASK_TYPE_TO_STAGE[taskType] || null;
 
   try {
+    let assigneeId = body.assignee_id || null;
+    if (!assigneeId && propertyId) {
+      const { data: property } = await session.supabase
+        .from("customer_properties")
+        .select("primary_pm_id, customer_id")
+        .eq("id", propertyId)
+        .maybeSingle();
+      assigneeId = property?.primary_pm_id ?? null;
+      if (property?.customer_id) {
+        const owners = await loadOwnerMap(session.supabase, [property.customer_id]);
+        if (owners.get(property.customer_id)?.archived_at) {
+          return jsonError("Archived owners are hidden from field operations.", 400);
+        }
+      }
+    }
+
     const { data: task, error } = await session.supabase
       .from("tasks")
       .insert({
@@ -146,7 +192,7 @@ export async function POST(request: Request) {
         stage_key: stageKey,
         task_type: taskType,
         title,
-        assignee_id: body.assignee_id || null,
+        assignee_id: assigneeId,
         status: "open",
         priority,
         due_at: body.due_at || null,
