@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import BrandLogo from "@/components/brand/BrandLogo";
 import FieldNavProgress from "@/components/field/FieldNavProgress";
 
 const TABS = [
@@ -28,11 +29,14 @@ export default function FieldShell({
   return (
     <div className="field-app min-h-screen min-w-0 overflow-x-hidden bg-[#f8fafc] text-slate-900">
       <FieldNavProgress />
-      <header className="sticky top-0 z-20 bg-[#0f172a] px-4 pb-4 pt-[calc(env(safe-area-inset-top,0px)+0.875rem)] text-white shadow">
-        <div className="mx-auto min-w-0 max-w-lg md:max-w-5xl">
-          <p className="text-[11px] uppercase tracking-[0.18em] text-amber-400">Relybricks Field</p>
-          <h1 className="mt-1 break-words text-xl font-semibold">{title}</h1>
-          {subtitle ? <p className="mt-1 break-words text-sm text-slate-300">{subtitle}</p> : null}
+      <header className="sticky top-0 z-20 bg-[#0f172a] px-4 pb-3 pt-[calc(env(safe-area-inset-top,0px)+0.875rem)] text-white shadow">
+        <div className="mx-auto flex min-w-0 max-w-lg items-center gap-3 md:max-w-5xl">
+          <BrandLogo size={40} priority />
+          <div className="min-w-0">
+            <p className="text-[11px] uppercase tracking-[0.18em] text-[#e18f0a]">Relybricks Field</p>
+            <h1 className="mt-0.5 break-words text-xl font-semibold leading-tight">{title}</h1>
+            {subtitle ? <p className="mt-0.5 break-words text-sm leading-snug text-slate-300">{subtitle}</p> : null}
+          </div>
         </div>
       </header>
       <main

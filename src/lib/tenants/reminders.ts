@@ -1,7 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { todayIstDate } from "@/lib/field/dates";
-import { brandedEmailHtml, resendConfigured, sendResendEmail, tenantRentUrl } from "@/lib/resend";
 import {
+  brandedEmailHtml,
+  brandedEmailText,
+  resendConfigured,
+  sendResendEmail,
+  tenantRentUrl,
+} from "@/lib/resend";
+import {
+  formatDisplayDate,
   formatInr,
   monthLabel,
   reminderMatchesForToday,
@@ -154,17 +161,27 @@ export async function runRentReminders(supabase: SupabaseClient, today = todayIs
       continue;
     }
 
-    const html = brandedEmailHtml({
+    const email = {
       title: copy.title,
-      greeting: `Hi ${candidate.tenant_name},`,
-      body: `${copy.body} Property: ${candidate.property_address}.`,
+      greeting: `Hi ${firstName(candidate.tenant_name)},`,
+      body: copy.body,
       ctaLabel: "Confirm rent payment",
       ctaUrl: rentUrl,
-    });
+      details: [
+        { label: "Property", value: candidate.property_address },
+        { label: "Month", value: monthLabel(candidate.period_month) },
+        { label: "Due date", value: formatDisplayDate(candidate.due_date) },
+        { label: "Amount", value: formatInr(candidate.rent_amount) },
+      ],
+      securityNote:
+        "This reminder is from Relybricks Property Management. If you have already paid, please upload your payment proof in the tenant portal or contact us.",
+      preheader: copy.subject,
+    };
     const sent = await sendResendEmail({
       to: candidate.tenant_email,
       subject: copy.subject,
-      html,
+      html: brandedEmailHtml(email),
+      text: brandedEmailText(email),
     });
     if (!sent.ok) {
       results.push({
@@ -202,4 +219,10 @@ export async function runRentReminders(supabase: SupabaseClient, today = todayIs
     considered: candidates.length,
     results,
   };
+}
+
+function firstName(fullName: string): string {
+  const trimmed = fullName.trim();
+  if (!trimmed) return "there";
+  return trimmed.split(/\s+/)[0] ?? trimmed;
 }
