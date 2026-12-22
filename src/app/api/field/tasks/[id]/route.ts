@@ -11,6 +11,7 @@ import { createServiceSupabase } from "@/lib/supabase/server";
 import { skippedBlockerCount } from "@/lib/field/execution";
 import { loadActiveTenant, propertyNeedsTenantHint } from "@/lib/field/tenants";
 import { isInspectionTaskType, normalizeInspectionData } from "@/lib/field/inspection-schema";
+import { loadPublishedClientReport } from "@/lib/field/client-report";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -135,6 +136,9 @@ export async function GET(_request: Request, { params }: { params: { id: string 
     const inspectionData = isInspectionTaskType(task.task_type)
       ? normalizeInspectionData(visit?.inspection_data, propertyMaster?.appliances)
       : null;
+    const clientReport = task.status === "completed"
+      ? await loadPublishedClientReport(auth.session, propertyId, task.id)
+      : null;
 
     return NextResponse.json({
       task: {
@@ -157,6 +161,7 @@ export async function GET(_request: Request, { params }: { params: { id: string 
       inspection: inspectionData,
       previousVisits: previous,
       keys: propertyId ? keys.get(propertyId) ?? null : null,
+      clientReport,
     });
   } catch (err) {
     return jsonError(err instanceof Error ? migrationHint(err.message) : "Could not load task.", 500);

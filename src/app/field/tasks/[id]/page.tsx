@@ -94,6 +94,12 @@ type Detail = {
   skippedBlockers?: number;
   activity?: { id: string; created_at: string; actor_email: string | null; action: string; summary: string }[];
   staff?: { user_id: string; display_name: string | null }[];
+  clientReport?: {
+    documentId: string;
+    fileName: string;
+    publishedAt: string | null;
+    visibleToOwner: boolean;
+  } | null;
 };
 
 function isOwnerSummaryLabel(label: string) {
@@ -103,7 +109,7 @@ function isOwnerSummaryLabel(label: string) {
 export default function FieldTaskDetailPage() {
   const params = useParams<{ id: string }>();
   const [detail, setDetail] = useState<Detail | null>(null);
-  const [session, setSession] = useState<{ isOps: boolean; user: { id: string } } | null>(null);
+  const [session, setSession] = useState<{ isOps: boolean; isFieldPm?: boolean; user: { id: string } } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
   const [summary, setSummary] = useState("");
@@ -132,6 +138,7 @@ export default function FieldTaskDetailPage() {
   const [photoSection, setPhotoSection] = useState("general");
   const [uploadProgress, setUploadProgress] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<string | null>(null);
+  const [reportBusy, setReportBusy] = useState<"download" | "publish" | "unpublish" | null>(null);
 
   const flashSaved = useCallback((key: string) => {
     setSavedFlash(key);
@@ -145,7 +152,7 @@ export default function FieldTaskDetailPage() {
     try {
       const [data, me] = await Promise.all([
         fieldFetch<Detail>(`/api/field/tasks/${params.id}`),
-        fieldFetch<{ isOps: boolean; user: { id: string } }>("/api/field/session"),
+        fieldFetch<{ isOps: boolean; isFieldPm?: boolean; user: { id: string } }>("/api/field/session"),
       ]);
       setDetail(data);
       setSession(me);
@@ -414,6 +421,66 @@ export default function FieldTaskDetailPage() {
   const propertyLabel = detail?.property
     ? propertyPrimaryLabel({ ...detail.property, owner_name: detail.owner?.name })
     : task?.title;
+  const canDownloadClientReport = !!task && task.status === "completed" && (!!session?.isOps || isAssignee || !!session?.isFieldPm);
+  const canPublishClientReport = !!task && task.status === "completed" && (!!session?.isOps || isAssignee);
+  const publishedReport = detail?.clientReport?.visibleToOwner ? detail.clientReport : null;
+
+  async function downloadClientPdf() {
+    if (!task) return;
+    setReportBusy("download");
+    setError(null);
+    try {
+      const response = await fetch(`/api/field/tasks/${task.id}/report/pdf`);
+      if (!response.ok) {
+        const data = (await response.json().catch(() => ({}))) as { error?: string };
+        throw new Error(data.error || "Could not download the client PDF.");
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const match = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "");
+      link.href = url;
+      link.download = match?.[1] ?? "relybricks-report.pdf";
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not download the client PDF.");
+    } finally {
+      setReportBusy(null);
+    }
+  }
+
+  async function publishClientPdf() {
+    if (!task) return;
+    setReportBusy("publish");
+    setError(null);
+    try {
+      await fieldFetch(`/api/field/tasks/${task.id}/report/publish`, { method: "POST" });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not publish the client report.");
+    } finally {
+      setReportBusy(null);
+    }
+  }
+
+  async function unpublishClientPdf() {
+    if (!task) return;
+    setReportBusy("unpublish");
+    setError(null);
+    try {
+      await fieldFetch(`/api/field/tasks/${task.id}/report/publish`, {
+        method: "PATCH",
+        body: JSON.stringify({ visible_to_owner: false }),
+      });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not unpublish the client report.");
+    } finally {
+      setReportBusy(null);
+    }
+  }
+
   const showActionBar = !!task && !closed && (canEdit || task.status === "blocked");
   const primaryCta =
     task?.status === "open" && canEdit
@@ -547,6 +614,59 @@ export default function FieldTaskDetailPage() {
               <Link href={`/field/properties/${detail.property.id}`} className="inline-flex min-h-[44px] items-center text-sm font-semibold">Open property master</Link>
             ) : null}
           </section>
+
+          {canDownloadClientReport ? (
+            <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-semibold">Client Report</h2>
+                {publishedReport ? (
+                  <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+                    Published to Owner Portal
+                    {publishedReport.publishedAt ? ` · ${formatWhen(publishedReport.publishedAt)}` : ""}
+                  </span>
+                ) : null}
+              </div>
+              <p className="text-sm text-slate-600">
+                Internal staff notes and override history are automatically excluded from client reports.
+              </p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => void downloadClientPdf()}
+                  disabled={!!reportBusy}
+                  className={`${fieldButton} bg-[#0f172a] text-white`}
+                >
+                  {reportBusy === "download" ? <Spinner label="Preparing PDF…" /> : "Download Client PDF"}
+                </button>
+                {canPublishClientReport ? (
+                  <button
+                    type="button"
+                    onClick={() => void publishClientPdf()}
+                    disabled={!!reportBusy || !task.customer_property_id}
+                    className={`${fieldButton} bg-[#e18f0a] text-white`}
+                  >
+                    {reportBusy === "publish" ? (
+                      <Spinner label="Publishing…" />
+                    ) : publishedReport ? (
+                      "Re-publish updated PDF"
+                    ) : (
+                      "Publish to Owner Portal"
+                    )}
+                  </button>
+                ) : null}
+              </div>
+              {publishedReport && session?.isOps ? (
+                <button
+                  type="button"
+                  onClick={() => void unpublishClientPdf()}
+                  disabled={!!reportBusy}
+                  className="inline-flex min-h-[44px] items-center text-sm font-semibold text-slate-700 underline"
+                >
+                  {reportBusy === "unpublish" ? "Unpublishing…" : "Unpublish"}
+                </button>
+              ) : null}
+            </section>
+          ) : null}
 
           {inspectionTask && inspection ? (
             <div className="space-y-2">
