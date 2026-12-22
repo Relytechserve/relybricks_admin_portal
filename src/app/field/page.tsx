@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import FieldShell, { Banner, EmptyState } from "@/components/field/FieldShell";
+import FieldShell, { Banner, EmptyState, ErrorBanner, Spinner } from "@/components/field/FieldShell";
+import { fieldButton, fieldPill } from "@/components/field/field-classes";
 import { fieldFetch, formatDate, formatWhen } from "@/lib/field/client";
 import { ROLE_LABELS, TASK_TYPE_LABELS, type OrgRole, type TaskType } from "@/lib/field/constants";
 import { splitMyDayTasks } from "@/lib/field/dates";
+import { occupancyBadge, propertyPrimaryLabel, propertySecondaryLine } from "@/lib/field/property-label";
 
 type Session = {
   user: { displayName: string };
@@ -26,8 +28,10 @@ type TaskCard = {
   property: {
     full_address: string | null;
     area: string | null;
+    city?: string | null;
     property_bhk: string | null;
     property_status: string | null;
+    ops_mode?: string | null;
   } | null;
   keys: { holder_type: string; holder_name: string | null } | null;
 };
@@ -39,6 +43,7 @@ export default function FieldMyDayPage() {
   const [zoneCount, setZoneCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [startingId, setStartingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -66,11 +71,13 @@ export default function FieldMyDayPage() {
   const todayOnly = split.today;
 
   async function startTask(id: string) {
+    setStartingId(id);
     try {
       await fieldFetch(`/api/field/tasks/${id}/start`, { method: "POST" });
       window.location.href = `/field/tasks/${id}`;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not start task.");
+      setStartingId(null);
     }
   }
 
@@ -95,25 +102,32 @@ export default function FieldMyDayPage() {
   });
 
   function renderCard(task: TaskCard) {
+    const property = task.property ? { ...task.property, owner_name: task.owner_name } : null;
     return (
-      <article key={task.id} className="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
+      <article key={task.id} className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <p className="text-xs font-semibold uppercase tracking-wide text-[#e18f0a]">
           {TASK_TYPE_LABELS[task.task_type] ?? task.task_type}
         </p>
-        <h2 className="font-semibold mt-1">{task.title}</h2>
-        <p className="text-sm text-slate-600 mt-1">
-          {task.owner_name ? `${task.owner_name} · ` : ""}
-          {task.property?.full_address ?? "No property"}
-          {task.property?.property_status ? ` · ${task.property.property_status}` : ""}
+        <h2 className="mt-1 break-words font-semibold">{task.title}</h2>
+        <p className="mt-1 break-words text-sm text-slate-600">
+          {property ? propertyPrimaryLabel(property) : "No property"}
+          {property ? ` · ${propertySecondaryLine(property)}` : ""}
         </p>
-        <p className="text-xs text-slate-500 mt-1">
+        {property ? (
+          <p className="mt-1">
+            <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${occupancyBadge(property).startsWith("Vacant") ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900"}`}>
+              {occupancyBadge(property)}
+            </span>
+          </p>
+        ) : null}
+        <p className="mt-1 break-words text-xs text-slate-500">
           {formatWhen(task.scheduled_at ?? task.due_at)}
           {task.due_at ? ` · due ${formatDate(task.due_at)}` : ""}
           {task.overdue ? " · overdue" : ""}
           {task.assignee_name ? ` · ${task.assignee_name}` : ""}
         </p>
         {task.keys ? (
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="mt-1 break-words text-xs text-slate-500">
             Keys: {task.keys.holder_type}
             {task.keys.holder_name ? ` (${task.keys.holder_name})` : ""}
           </p>
@@ -122,24 +136,25 @@ export default function FieldMyDayPage() {
           {task.status === "in_progress" ? (
             <Link
               href={`/field/tasks/${task.id}`}
-              className="flex-1 text-center rounded-xl bg-[#0f172a] text-white py-2 text-sm font-semibold"
+              className={`${fieldButton} flex-1 bg-[#0f172a] text-center text-sm text-white`}
             >
               Continue
             </Link>
           ) : (
             <button
               type="button"
+              disabled={startingId === task.id}
               onClick={() => void startTask(task.id)}
-              className="flex-1 rounded-xl bg-[#e18f0a] text-[#0f172a] py-2 text-sm font-semibold"
+              className={`${fieldButton} flex-1 bg-[#e18f0a] text-sm text-[#0f172a]`}
             >
-              Start
+              {startingId === task.id ? <Spinner label="Starting…" /> : "Start"}
             </button>
           )}
           <Link
             href={`/field/tasks/${task.id}`}
-            className="flex-1 text-center rounded-xl border border-slate-300 py-2 text-sm font-semibold"
+            className={`${fieldButton} flex-1 border border-slate-300 text-center text-sm`}
           >
-            Open to complete
+            Open
           </Link>
         </div>
       </article>
@@ -151,7 +166,7 @@ export default function FieldMyDayPage() {
       title={session?.user.displayName ?? "My Day"}
       subtitle={`${dateLabel} IST · ${ROLE_LABELS[session?.orgRole ?? "field_pm"]} · Zone: ${zoneLabel}`}
     >
-      {error ? <Banner>{error}</Banner> : null}
+      {error ? <ErrorBanner>{error}</ErrorBanner> : null}
 
       {session?.isOps && (zoneCount === 0 || tasks.length === 0) ? (
         <Banner>
@@ -161,17 +176,17 @@ export default function FieldMyDayPage() {
             still need an ops mode before care visits can be scheduled.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Link href="/field/properties" className="rounded-lg bg-[#0f172a] text-white px-3 py-1.5 text-xs font-semibold">
+            <Link href="/field/properties" className={`${fieldPill} bg-[#0f172a] text-white`}>
               Zones & properties
             </Link>
-            <Link href="/field/tasks" className="rounded-lg bg-[#0f172a] text-white px-3 py-1.5 text-xs font-semibold">
+            <Link href="/field/tasks" className={`${fieldPill} bg-[#0f172a] text-white`}>
               Add a task
             </Link>
             <button
               type="button"
               onClick={() => void generateVisits()}
               disabled={generating}
-              className="rounded-lg bg-[#e18f0a] text-[#0f172a] px-3 py-1.5 text-xs font-semibold disabled:opacity-60"
+              className={`${fieldPill} bg-[#e18f0a] text-[#0f172a]`}
             >
               {generating ? "Running…" : "Run visit generator now"}
             </button>
@@ -179,14 +194,14 @@ export default function FieldMyDayPage() {
         </Banner>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-3 mb-4">
-        <div className="rounded-2xl bg-white border border-slate-200 p-4">
+      <div className="mb-4 grid grid-cols-2 gap-3">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4">
           <p className="text-xs uppercase tracking-wide text-slate-500">Today</p>
-          <p className="text-2xl font-semibold mt-1">{todayOnly.length}</p>
+          <p className="mt-1 text-2xl font-semibold">{todayOnly.length}</p>
         </div>
-        <div className="rounded-2xl bg-white border border-slate-200 p-4">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4">
           <p className="text-xs uppercase tracking-wide text-slate-500">Overdue</p>
-          <p className="text-2xl font-semibold mt-1 text-amber-700">{overdue.length}</p>
+          <p className="mt-1 text-2xl font-semibold text-amber-700">{overdue.length}</p>
         </div>
       </div>
 

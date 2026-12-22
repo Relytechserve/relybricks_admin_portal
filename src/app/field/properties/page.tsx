@@ -2,8 +2,10 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import FieldShell, { Banner, EmptyState } from "@/components/field/FieldShell";
+import FieldShell, { EmptyState, ErrorBanner, SavedHint, Spinner } from "@/components/field/FieldShell";
+import { fieldButton, fieldControl, fieldPill } from "@/components/field/field-classes";
 import { fieldFetch } from "@/lib/field/client";
+import { occupancyBadge, propertyPrimaryLabel, propertySecondaryLine } from "@/lib/field/property-label";
 
 type PropertyRow = {
   id: string;
@@ -38,6 +40,8 @@ export default function FieldPropertiesPage() {
   const [showZones, setShowZones] = useState(false);
   const [bulkDate, setBulkDate] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [savedId, setSavedId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -63,6 +67,11 @@ export default function FieldPropertiesPage() {
     void load();
   }, [load]);
 
+  function flash(id: string) {
+    setSavedId(id);
+    window.setTimeout(() => setSavedId((current) => (current === id ? null : current)), 1600);
+  }
+
   async function saveZone(event: FormEvent<HTMLFormElement>, zoneId?: string) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -71,6 +80,7 @@ export default function FieldPropertiesPage() {
       description: String(form.get("description") || ""),
       localities: String(form.get("localities") || ""),
     };
+    setSavingId(zoneId ?? "new-zone");
     try {
       if (zoneId) {
         await fieldFetch(`/api/field/zones/${zoneId}`, { method: "PATCH", body: JSON.stringify(payload) });
@@ -78,75 +88,91 @@ export default function FieldPropertiesPage() {
         await fieldFetch("/api/field/zones", { method: "POST", body: JSON.stringify(payload) });
         event.currentTarget.reset();
       }
+      flash(zoneId ?? "new-zone");
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save zone.");
+    } finally {
+      setSavingId(null);
     }
   }
 
   async function pickMode(propertyId: string, ops_mode: "active_letting" | "care_only_vacant") {
+    setSavingId(propertyId);
     try {
       await fieldFetch(`/api/field/properties/${propertyId}`, {
         method: "PATCH",
         body: JSON.stringify({ ops_mode }),
       });
+      flash(propertyId);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not set ops mode.");
+    } finally {
+      setSavingId(null);
     }
   }
 
   async function setDue(propertyId: string, next_visit_due: string) {
+    setSavingId(propertyId);
     try {
       await fieldFetch(`/api/field/properties/${propertyId}`, {
         method: "PATCH",
         body: JSON.stringify({ next_visit_due }),
       });
+      flash(propertyId);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not set next visit due.");
+    } finally {
+      setSavingId(null);
     }
   }
 
   async function bulkDue() {
     if (!bulkDate) return;
+    setSavingId("bulk");
     try {
       await fieldFetch("/api/field/properties/bulk-next-visit", {
         method: "POST",
         body: JSON.stringify({ next_visit_due: bulkDate }),
       });
+      flash("bulk");
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not bulk-set visit dates.");
+    } finally {
+      setSavingId(null);
     }
   }
 
   return (
     <FieldShell title="Properties" subtitle="Property master and zones">
-      {error ? <Banner>{error}</Banner> : null}
+      {error ? <ErrorBanner>{error}</ErrorBanner> : null}
       <input
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search owner, address, area, city"
-        className="w-full rounded-xl border border-slate-300 px-3 py-2 mb-3"
+        className={`${fieldControl} mb-3`}
       />
       <button
         type="button"
         onClick={() => setNeedsMode((value) => !value)}
-        className={`mb-3 rounded-full px-3 py-1 text-xs font-semibold ${needsMode ? "bg-amber-500 text-[#0f172a]" : "bg-white border border-slate-300"}`}
+        className={`${fieldPill} mb-3 ${needsMode ? "bg-amber-500 text-[#0f172a]" : "border border-slate-300 bg-white"}`}
       >
         Needs mode ({needsModeCount})
       </button>
 
       {isOps ? (
-        <div className="rounded-2xl bg-white border border-slate-200 p-3 mb-4 flex flex-wrap gap-2 items-end">
-          <label className="text-xs text-slate-500 flex-1">
+        <div className="mb-4 flex min-w-0 flex-wrap items-end gap-2 rounded-2xl border border-slate-200 bg-white p-3">
+          <label className="min-w-0 flex-1 text-xs text-slate-500">
             Bulk set next visit due for rented properties with no date
-            <input type="date" value={bulkDate} onChange={(e) => setBulkDate(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2" />
+            <input type="date" value={bulkDate} onChange={(e) => setBulkDate(e.target.value)} className={`mt-1 ${fieldControl}`} />
           </label>
-          <button type="button" onClick={() => void bulkDue()} className="rounded-xl bg-[#0f172a] text-white px-3 py-2 text-sm font-semibold">
-            Apply
+          <button type="button" disabled={savingId === "bulk"} onClick={() => void bulkDue()} className={`${fieldButton} bg-[#0f172a] text-sm text-white`}>
+            {savingId === "bulk" ? <Spinner label="Saving…" /> : "Apply"}
           </button>
+          <SavedHint show={savedId === "bulk"} />
         </div>
       ) : null}
 
@@ -154,41 +180,46 @@ export default function FieldPropertiesPage() {
         <button
           type="button"
           onClick={() => setShowZones((value) => !value)}
-          className="w-full mb-4 rounded-xl border border-slate-300 py-2 font-semibold"
+          className={`${fieldButton} mb-4 w-full border border-slate-300`}
         >
           {showZones ? "Hide zones" : "Manage zones"}
         </button>
       ) : null}
 
       {showZones ? (
-        <section className="rounded-2xl bg-white border border-slate-200 p-4 mb-4 space-y-4">
+        <section className="mb-4 space-y-4 rounded-2xl border border-slate-200 bg-white p-4">
           <h2 className="font-semibold">Zones</h2>
           {zones.length === 0 ? <p className="text-sm text-slate-600">No zones yet. Add the first one below.</p> : null}
           {zones.map((zone) => (
             <form key={zone.id} onSubmit={(event) => void saveZone(event, zone.id)} className="space-y-2 border-b border-slate-100 pb-3">
-              <input name="name" defaultValue={zone.name} className="w-full rounded-xl border border-slate-300 px-3 py-2" />
-              <input name="description" defaultValue={zone.description ?? ""} placeholder="Description" className="w-full rounded-xl border border-slate-300 px-3 py-2" />
-              <input name="localities" defaultValue={(zone.localities ?? []).join(", ")} placeholder="Localities, comma separated" className="w-full rounded-xl border border-slate-300 px-3 py-2" />
+              <input name="name" defaultValue={zone.name} className={fieldControl} />
+              <input name="description" defaultValue={zone.description ?? ""} placeholder="Description" className={fieldControl} />
+              <input name="localities" defaultValue={(zone.localities ?? []).join(", ")} placeholder="Localities, comma separated" className={fieldControl} />
               <p className="text-xs text-slate-500">{zone.matching_property_count ?? 0} active properties match these localities</p>
-              <div className="flex gap-2">
-                <button type="submit" className="rounded-lg bg-[#0f172a] text-white px-3 py-1.5 text-sm">Save zone</button>
+              <div className="flex flex-wrap gap-2">
+                <button type="submit" disabled={savingId === zone.id} className={`${fieldButton} bg-[#0f172a] text-sm text-white`}>
+                  {savingId === zone.id ? <Spinner label="Saving…" /> : "Save zone"}
+                </button>
                 <button
                   type="button"
                   onClick={() =>
                     void fieldFetch(`/api/field/zones/${zone.id}/assign-matching`, { method: "POST" }).then(() => load())
                   }
-                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                  className={`${fieldButton} border border-slate-300 text-sm`}
                 >
                   Assign matching properties
                 </button>
+                <SavedHint show={savedId === zone.id} />
               </div>
             </form>
           ))}
           <form onSubmit={(event) => void saveZone(event)} className="space-y-2">
-            <input name="name" required placeholder="New zone name" className="w-full rounded-xl border border-slate-300 px-3 py-2" />
-            <input name="description" placeholder="Description" className="w-full rounded-xl border border-slate-300 px-3 py-2" />
-            <input name="localities" placeholder="Localities, comma separated" className="w-full rounded-xl border border-slate-300 px-3 py-2" />
-            <button type="submit" className="w-full rounded-xl bg-[#e18f0a] text-[#0f172a] py-2 font-semibold">Add zone</button>
+            <input name="name" required placeholder="New zone name" className={fieldControl} />
+            <input name="description" placeholder="Description" className={fieldControl} />
+            <input name="localities" placeholder="Localities, comma separated" className={fieldControl} />
+            <button type="submit" disabled={savingId === "new-zone"} className={`${fieldButton} w-full bg-[#e18f0a] text-[#0f172a]`}>
+              {savingId === "new-zone" ? <Spinner label="Saving…" /> : "Add zone"}
+            </button>
           </form>
         </section>
       ) : null}
@@ -198,44 +229,48 @@ export default function FieldPropertiesPage() {
       ) : (
         <div className="space-y-3">
           {properties.map((property) => (
-            <article key={property.id} className="rounded-2xl bg-white border border-slate-200 p-4">
-              <Link href={`/field/properties/${property.id}`}>
-                <h2 className="font-semibold">{property.owner_name ?? "Owner"} · {property.full_address ?? "Untitled property"}</h2>
-                <p className="text-sm text-slate-600 mt-1">
-                  {[property.area, property.city, property.property_bhk ? `${property.property_bhk} BHK` : null]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-                <p className="text-xs mt-1">
-                  <span className={`inline-flex rounded-full px-2 py-0.5 font-semibold ${property.property_status === "Vacant" ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900"}`}>
-                    {property.property_status ?? "Occupancy unset"}
+            <article key={property.id} className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4">
+              <Link href={`/field/properties/${property.id}`} className="block min-w-0">
+                <div className="flex items-start justify-between gap-2">
+                  <h2 className="break-words font-semibold">{propertyPrimaryLabel(property)}</h2>
+                  <SavedHint show={savedId === property.id} />
+                </div>
+                <p className="mt-1 break-words text-sm text-slate-600">{propertySecondaryLine(property)}</p>
+                {property.full_address ? (
+                  <p className="mt-1 break-words text-xs text-slate-500">{property.full_address}</p>
+                ) : null}
+                <p className="mt-1 text-xs">
+                  <span className={`inline-flex rounded-full px-2 py-0.5 font-semibold ${occupancyBadge(property).startsWith("Vacant") ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900"}`}>
+                    {occupancyBadge(property)}
                   </span>
-                  <span className="ml-2 text-slate-500">
+                  <span className="ml-2 break-words text-slate-500">
                     {property.ops_mode ?? "mode not set"}
                     {property.days_vacant != null ? ` · ${property.days_vacant} days vacant` : ""}
                     {property.display_rent != null ? ` · ₹${property.display_rent}` : ""}
+                    {property.property_bhk ? ` · ${property.property_bhk} BHK` : ""}
                   </span>
                 </p>
               </Link>
               {property.needs_mode && isOps ? (
-                <div className="mt-3 rounded-xl bg-amber-50 border border-amber-200 p-3">
+                <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3">
                   <p className="text-sm font-semibold text-amber-950">Vacant — pick mode</p>
                   <div className="mt-2 flex gap-2">
-                    <button type="button" onClick={() => void pickMode(property.id, "active_letting")} className="flex-1 rounded-lg bg-[#0f172a] text-white py-1.5 text-xs font-semibold">
+                    <button type="button" disabled={savingId === property.id} onClick={() => void pickMode(property.id, "active_letting")} className={`${fieldButton} flex-1 bg-[#0f172a] text-xs text-white`}>
                       Active Letting
                     </button>
-                    <button type="button" onClick={() => void pickMode(property.id, "care_only_vacant")} className="flex-1 rounded-lg bg-[#e18f0a] text-[#0f172a] py-1.5 text-xs font-semibold">
+                    <button type="button" disabled={savingId === property.id} onClick={() => void pickMode(property.id, "care_only_vacant")} className={`${fieldButton} flex-1 bg-[#e18f0a] text-xs text-[#0f172a]`}>
                       Care-Only Vacant
                     </button>
                   </div>
                 </div>
               ) : null}
               {isOps && property.ops_mode === "rented" && !property.next_visit_due ? (
-                <label className="block text-xs text-slate-500 mt-3">
+                <label className="mt-3 block text-xs text-slate-500">
                   Set next visit due
                   <input
                     type="date"
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2"
+                    disabled={savingId === property.id}
+                    className={`mt-1 ${fieldControl}`}
                     onBlur={(e) => {
                       if (e.target.value) void setDue(property.id, e.target.value);
                     }}

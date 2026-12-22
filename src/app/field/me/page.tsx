@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import FieldShell, { Banner } from "@/components/field/FieldShell";
+import FieldShell, { ErrorBanner } from "@/components/field/FieldShell";
+import { fieldButton } from "@/components/field/field-classes";
 import { fieldFetch } from "@/lib/field/client";
 import { ROLE_LABELS, type OrgRole } from "@/lib/field/constants";
 import { createClient } from "@/lib/supabase";
@@ -34,10 +35,10 @@ export default function FieldMePage() {
 
   return (
     <FieldShell title="Me" subtitle="Account, zones, and install">
-      {error ? <Banner>{error}</Banner> : null}
-      <section className="rounded-2xl bg-white border border-slate-200 p-4 mb-4">
-        <p className="text-lg font-semibold">{me?.user.displayName ?? "Staff"}</p>
-        <p className="text-sm text-slate-600 mt-1">{me?.user.email ?? "—"}</p>
+      {error ? <ErrorBanner>{error}</ErrorBanner> : null}
+      <section className="mb-4 min-w-0 rounded-2xl border border-slate-200 bg-white p-4">
+        <p className="break-words text-lg font-semibold">{me?.user.displayName ?? "Staff"}</p>
+        <p className="mt-1 break-words text-sm text-slate-600">{me?.user.email ?? "—"}</p>
         <span className="inline-flex mt-3 rounded-full bg-[#0f172a] text-white text-xs font-semibold px-3 py-1">
           {me ? ROLE_LABELS[me.orgRole] : "Staff"}
         </span>
@@ -67,7 +68,7 @@ export default function FieldMePage() {
       {me?.isOps ? (
         <Link
           href="/dashboard"
-          className="block text-center rounded-xl bg-[#0f172a] text-white py-3 font-semibold mb-3"
+          className={`${fieldButton} mb-3 block w-full bg-[#0f172a] text-center text-white`}
         >
           Back to Admin Portal
         </Link>
@@ -76,7 +77,7 @@ export default function FieldMePage() {
       <button
         type="button"
         onClick={() => void signOut()}
-        className="w-full rounded-xl border border-slate-300 py-3 font-semibold"
+        className={`${fieldButton} w-full border border-slate-300`}
       >
         Sign out
       </button>
