@@ -21,7 +21,7 @@ export default async function FieldPropertyDetailPage({ params }: { params: { id
       initial={{
         detail,
         isOps: session.isOps,
-        zones: zones.map((zone) => ({ id: zone.id, name: zone.name })),
+        zones: zones.map((zone) => ({ id: zone.id, name: zone.name, localities: zone.localities })),
         staff,
       }}
     />

@@ -16,6 +16,7 @@ import {
   type OpsMode,
 } from "@/lib/field/constants";
 import PropertyIdentity from "@/components/field/PropertyIdentity";
+import ZoneSuggestionChip from "@/components/zones/ZoneSuggestionChip";
 import { occupancyBadge, propertyHeadline } from "@/lib/field/property-label";
 import { whatsappHref } from "@/lib/field/owners";
 import type { TenantContact } from "@/lib/field/tenants";
@@ -87,13 +88,14 @@ export default function PropertyDetailClient({
   initial?: {
     detail: Detail;
     isOps: boolean;
-    zones: { id: string; name: string }[];
+    zones: { id: string; name: string; localities?: string[] }[];
     staff: { user_id: string; display_name: string | null; role: string }[];
   };
 }) {
   const params = useParams<{ id: string }>();
   const [detail, setDetail] = useState<Detail | null>(initial?.detail ?? null);
-  const [zones, setZones] = useState<{ id: string; name: string }[]>(initial?.zones ?? []);
+  const [zones, setZones] = useState<{ id: string; name: string; localities?: string[] }[]>(initial?.zones ?? []);
+  const [zoneId, setZoneId] = useState(initial?.detail.property.zone_id ?? "");
   const [staff, setStaff] = useState<{ user_id: string; display_name: string | null; role: string }[]>(initial?.staff ?? []);
   const [isOps, setIsOps] = useState(initial?.isOps ?? false);
   const [error, setError] = useState<string | null>(null);
@@ -126,10 +128,11 @@ export default function PropertyDetailClient({
       const [data, session, zoneData, staffData] = await Promise.all([
         fieldFetch<Detail>(`/api/field/properties/${params.id}`),
         fieldFetch<{ isOps: boolean }>("/api/field/session"),
-        fieldFetch<{ zones: { id: string; name: string }[] }>("/api/field/zones"),
+        fieldFetch<{ zones: { id: string; name: string; localities?: string[] }[] }>("/api/field/zones"),
         fieldFetch<{ staff: { user_id: string; display_name: string | null; role: string }[] }>("/api/field/staff"),
       ]);
       setDetail(data);
+      setZoneId(data.property.zone_id ?? "");
       setIsOps(session.isOps);
       setZones(zoneData.zones ?? []);
       setStaff(staffData.staff ?? []);
@@ -178,7 +181,7 @@ export default function PropertyDetailClient({
           amenities,
           appliances,
           owner_preferences: String(form.get("owner_preferences") || "") || null,
-          zone_id: String(form.get("zone_id") || "") || null,
+          zone_id: zoneId || null,
         }),
       });
       flash("master");
@@ -408,11 +411,53 @@ export default function PropertyDetailClient({
                 <input name="next_visit_due" type="date" defaultValue={property.next_visit_due ?? ""} className={`mt-1 ${fieldControl}`} />
               </label>
               <label className="block text-sm">Zone
-                <select name="zone_id" defaultValue={property.zone_id ?? ""} className={`mt-1 ${fieldControl}`}>
+                <select
+                  name="zone_id"
+                  value={zoneId}
+                  onChange={(event) => setZoneId(event.target.value)}
+                  className={`mt-1 ${fieldControl}`}
+                >
                   <option value="">No zone</option>
                   {zones.map((zone) => <option key={zone.id} value={zone.id}>{zone.name}</option>)}
                 </select>
               </label>
+              <ZoneSuggestionChip
+                area={property.area}
+                city={property.city}
+                fullAddress={property.full_address}
+                zones={zones}
+                currentZoneId={zoneId || null}
+                onApply={(suggestion) => {
+                  if (suggestion.zoneId) {
+                    setZoneId(suggestion.zoneId);
+                    return;
+                  }
+                  if (suggestion.isNewStarterZone) {
+                    void fieldFetch<{ createdZones: Array<{ id: string; name: string }> }>(
+                      "/api/zones/recommendations/apply",
+                      {
+                        method: "POST",
+                        body: JSON.stringify({
+                          seedStarterZones: true,
+                          assignments: [{ propertyId: property.id, starterZoneName: suggestion.zoneName }],
+                        }),
+                      },
+                    )
+                      .then(async () => {
+                        const zoneData = await fieldFetch<{ zones: { id: string; name: string; localities?: string[] }[] }>(
+                          "/api/field/zones",
+                        );
+                        setZones(zoneData.zones ?? []);
+                        const created = (zoneData.zones ?? []).find((zone) => zone.name === suggestion.zoneName);
+                        if (created) setZoneId(created.id);
+                        await load();
+                      })
+                      .catch((err: unknown) => {
+                        setError(err instanceof Error ? err.message : "Could not apply suggested zone.");
+                      });
+                  }
+                }}
+              />
               <div>
                 <p className="mb-2 text-sm font-medium">Amenities</p>
                 <div className="flex flex-wrap gap-2">
