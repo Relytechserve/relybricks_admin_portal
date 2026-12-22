@@ -4,6 +4,7 @@ import { loadTaskForSession } from "@/lib/field/access";
 import { SIGNED_URL_SECONDS, TASK_MEDIA_BUCKET } from "@/lib/field/constants";
 import { isUuid, jsonError, readJson } from "@/lib/field/http";
 import { guardTaskExecution, readOverride } from "@/lib/field/task-activity";
+import { normalizeSectionKey } from "@/lib/field/photo-batch";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,6 +12,8 @@ export const dynamic = "force-dynamic";
 type RegisterBody = {
   storage_path?: string;
   kind?: string;
+  section_key?: string | null;
+  caption?: string | null;
   override?: boolean;
   override_reason?: string;
 };
@@ -53,6 +56,8 @@ export async function POST(request: Request, { params }: { params: { id: string 
         task_id: task.id,
         storage_path: storagePath,
         kind,
+        section_key: normalizeSectionKey(body?.section_key),
+        caption: body?.caption?.trim() || null,
         visibility: "internal",
         share_with_owner: false,
         share_with_tenant: false,

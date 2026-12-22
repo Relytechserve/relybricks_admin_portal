@@ -5,8 +5,8 @@ export function jsonError(message: string, status: number) {
 }
 
 export function migrationHint(message: string): string {
-  if (/column .* does not exist/i.test(message) || /counts_as_quarterly|sort_order|outcome|last_override/i.test(message)) {
-    return `${message} Apply the pending Phase 1b SQL migrations on Relybricks_Portal, including 20261222220000_phase1b2_execution_exceptions.sql.`;
+  if (/column .* does not exist/i.test(message) || /counts_as_quarterly|sort_order|outcome|last_override|inspection_data|section_key|overall_condition/i.test(message)) {
+    return `${message} Apply the pending Phase 1b SQL migrations on Relybricks_Portal, including 20261222220000_phase1b2_execution_exceptions.sql and 20261222230000_phase1b4_inspection_form_and_tenant.sql.`;
   }
   return message;
 }

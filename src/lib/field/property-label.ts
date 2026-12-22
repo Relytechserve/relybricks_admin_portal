@@ -3,6 +3,7 @@ export type PropertyLabelSource = {
   area?: string | null;
   city?: string | null;
   owner_name?: string | null;
+  tenant_name?: string | null;
   property_status?: string | null;
   property_bhk?: string | null;
   ops_mode?: string | null;
@@ -52,10 +53,32 @@ export function propertySecondaryLine(property: PropertyLabelSource): string {
     .join(" · ");
 }
 
+export function propertyHeadline(property: PropertyLabelSource): string {
+  const owner = property.owner_name?.trim() || "Owner";
+  const tenant = property.tenant_name?.trim();
+  return tenant ? `${owner} · Tenant: ${tenant}` : owner;
+}
+
+export function propertyAddressLine(property: PropertyLabelSource): string {
+  const place = propertyPlaceLabel(property);
+  const address = property.full_address?.trim() ?? "";
+  if (address && place && !address.toLowerCase().includes(place.toLowerCase())) {
+    return `${address} · ${place}`;
+  }
+  return address || place || "Address not recorded";
+}
+
 export function propertyMatchesQuery(property: PropertyLabelSource, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  return [property.owner_name, property.area, property.city, property.full_address, property.property_bhk]
+  return [
+    property.owner_name,
+    property.tenant_name,
+    property.area,
+    property.city,
+    property.full_address,
+    property.property_bhk,
+  ]
     .filter(Boolean)
     .some((value) => String(value).toLowerCase().includes(q));
 }

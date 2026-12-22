@@ -8,6 +8,7 @@ import { isUuid, jsonError, migrationHint, readJson } from "@/lib/field/http";
 import { advanceVisitScheduleAfterCompletion } from "@/lib/field/schedules";
 import { createServiceSupabase } from "@/lib/supabase/server";
 import { recordAdminActivity } from "@/lib/record-admin-activity";
+import { isInspectionTaskType } from "@/lib/field/inspection-schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,7 +43,9 @@ export async function POST(request: Request, { params }: { params: { id: string 
     }
     if (task.status === "cancelled") return jsonError("Cancelled tasks cannot be completed.", 400);
 
-    const remaining = await blockersRemaining(auth.session.supabase, task.id);
+    const remaining = isInspectionTaskType(task.task_type)
+      ? 0
+      : await blockersRemaining(auth.session.supabase, task.id);
     if (remaining > 0) {
       return jsonError(`Complete the ${remaining} blocker checklist item(s) first.`, 400);
     }

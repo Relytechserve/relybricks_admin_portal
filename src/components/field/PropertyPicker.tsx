@@ -4,9 +4,9 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { fieldControl } from "@/components/field/field-classes";
 import {
   occupancyBadge,
+  propertyAddressLine,
+  propertyHeadline,
   propertyMatchesQuery,
-  propertyPrimaryLabel,
-  propertySecondaryLine,
   type PropertyLabelSource,
 } from "@/lib/field/property-label";
 
@@ -112,7 +112,7 @@ export default function PropertyPicker({
               choose(filtered[activeIndex].id);
             }
           }}
-          placeholder="Search owner, area, city, flat, address"
+          placeholder="Search owner, tenant, area, city, address"
           aria-label="Search properties"
           className={fieldControl}
         />
@@ -141,11 +141,11 @@ export default function PropertyPicker({
                     property.id === value || index === activeIndex ? "bg-amber-50" : "hover:bg-slate-50"
                   }`}
                 >
-                  <span className="block truncate font-semibold text-slate-900">
-                    {propertyPrimaryLabel(property)}
+                  <span className="block break-words font-semibold text-slate-900">
+                    {propertyHeadline(property)}
                   </span>
-                  <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600">
-                    <span className="break-words">{propertySecondaryLine(property)}</span>
+                  <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    <span className="break-words">{propertyAddressLine(property)}</span>
                     <span
                       className={`inline-flex rounded-full px-2 py-0.5 font-semibold ${
                         vacant ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900"
@@ -154,11 +154,6 @@ export default function PropertyPicker({
                       {occupancy}
                     </span>
                   </span>
-                  {property.full_address ? (
-                    <span className="mt-1 block break-words text-xs text-slate-500">
-                      {property.full_address}
-                    </span>
-                  ) : null}
                 </button>
               </li>
             );
@@ -183,9 +178,9 @@ export default function PropertyPicker({
         >
           {selected ? (
             <span className="min-w-0">
-              <span className="block truncate font-semibold">{propertyPrimaryLabel(selected)}</span>
-              <span className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-600">
-                <span className="truncate">{propertySecondaryLine(selected)}</span>
+              <span className="block break-words font-semibold">{propertyHeadline(selected)}</span>
+              <span className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                <span className="break-words">{propertyAddressLine(selected)}</span>
                 <span
                   className={`inline-flex rounded-full px-2 py-0.5 font-semibold ${
                     occupancyBadge(selected).startsWith("Vacant")

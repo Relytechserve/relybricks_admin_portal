@@ -9,6 +9,8 @@ import { displayReuseValue } from "@/lib/field/reuse";
 import { guardTaskExecution, readOverride } from "@/lib/field/task-activity";
 import { createServiceSupabase } from "@/lib/supabase/server";
 import { skippedBlockerCount } from "@/lib/field/execution";
+import { loadActiveTenant, propertyNeedsTenantHint } from "@/lib/field/tenants";
+import { isInspectionTaskType, normalizeInspectionData } from "@/lib/field/inspection-schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -75,7 +77,7 @@ export async function GET(_request: Request, { params }: { params: { id: string 
     const { data: previousVisits } = propertyId
       ? await auth.session.supabase
           .from("visits")
-          .select("id, visit_kind, completed_at, owner_summary, internal_notes, task_id")
+          .select("id, visit_kind, completed_at, owner_summary, internal_notes, task_id, inspection_data, overall_condition, property_action_status, follow_up_required, immediate_escalation")
           .eq("customer_property_id", propertyId)
           .not("completed_at", "is", null)
           .neq("task_id", task.id)
@@ -114,6 +116,26 @@ export async function GET(_request: Request, { params }: { params: { id: string 
       });
     }
 
+    let tenant = null;
+    if (propertyId) {
+      try {
+        tenant = await loadActiveTenant(auth.session.supabase, propertyId);
+      } catch {
+        tenant = null;
+      }
+    }
+
+    const { data: propertyMaster } = propertyId
+      ? await auth.session.supabase
+          .from("customer_properties")
+          .select("appliances")
+          .eq("id", propertyId)
+          .maybeSingle()
+      : { data: null };
+    const inspectionData = isInspectionTaskType(task.task_type)
+      ? normalizeInspectionData(visit?.inspection_data, propertyMaster?.appliances)
+      : null;
+
     return NextResponse.json({
       task: {
         ...withTaskFlags(task),
@@ -130,6 +152,9 @@ export async function GET(_request: Request, { params }: { params: { id: string 
       visit: visit ?? null,
       property,
       owner,
+      tenant,
+      needsTenant: propertyNeedsTenantHint(property) && !tenant,
+      inspection: inspectionData,
       previousVisits: previous,
       keys: propertyId ? keys.get(propertyId) ?? null : null,
     });

@@ -7,6 +7,7 @@ import { jsonError, migrationHint } from "@/lib/field/http";
 import { loadOwnerMap } from "@/lib/field/owners";
 import { loadKeyMap } from "@/lib/field/enrich";
 import { OPEN_TASK_STATUSES } from "@/lib/field/constants";
+import { loadActiveTenantMap } from "@/lib/field/tenants";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,6 +46,15 @@ export async function GET(request: Request) {
       session.supabase,
       (data ?? []).map((row) => row.id),
     );
+    let tenants = new Map<string, { full_name: string }>();
+    try {
+      tenants = await loadActiveTenantMap(
+        session.supabase,
+        (data ?? []).map((row) => row.id),
+      );
+    } catch {
+      tenants = new Map();
+    }
 
     const propertyIds = (data ?? []).map((row) => row.id);
     const openCounts = new Map<string, number>();
@@ -74,6 +84,8 @@ export async function GET(request: Request) {
           days_vacant: daysVacant(row.vacant_since),
           owner,
           owner_name: owner?.name ?? null,
+          tenant_name: tenants.get(row.id)?.full_name ?? null,
+          tenant: tenants.get(row.id) ?? null,
           keys: keys.get(row.id) ?? null,
           primary_pm_name: row.primary_pm_id ? staffNames.get(row.primary_pm_id) ?? null : null,
           open_task_count: openCounts.get(row.id) ?? 0,
@@ -86,7 +98,7 @@ export async function GET(request: Request) {
     if (needsMode) properties = properties.filter((row) => row.needs_mode);
     if (q) {
       properties = properties.filter((row) =>
-        [row.full_address, row.city, row.area, row.property_bhk, row.owner_name]
+        [row.full_address, row.city, row.area, row.property_bhk, row.owner_name, row.tenant_name]
           .filter(Boolean)
           .some((value) => String(value).toLowerCase().includes(q)),
       );

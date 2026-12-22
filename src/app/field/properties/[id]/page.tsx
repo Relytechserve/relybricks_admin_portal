@@ -16,6 +16,8 @@ import {
   type OpsMode,
 } from "@/lib/field/constants";
 import { occupancyBadge, propertyPrimaryLabel, propertySecondaryLine } from "@/lib/field/property-label";
+import { whatsappHref } from "@/lib/field/owners";
+import type { TenantContact } from "@/lib/field/tenants";
 
 type ApplianceRow = { name: string; qty: number; notes: string };
 
@@ -47,6 +49,8 @@ type Detail = {
     needs_mode: boolean;
   };
   owner: { id: string; name: string | null; phone: string | null; whatsapp: string | null } | null;
+  tenant?: TenantContact | null;
+  needsTenant?: boolean;
   keys: { holder_type: string; holder_name: string | null; copies_count: number } | null;
   keyEvents: { id: string; from_holder: string | null; to_holder: string | null; moved_at: string; note: string | null }[];
   stages: { id: string; stage_key: string; status: string; done: number; total: number }[];
@@ -87,6 +91,15 @@ export default function FieldPropertyDetailPage() {
   const [savedFlash, setSavedFlash] = useState<string | null>(null);
   const [amenities, setAmenities] = useState<Record<string, boolean>>({});
   const [appliances, setAppliances] = useState<ApplianceRow[]>([]);
+  const [tenantForm, setTenantForm] = useState({
+    full_name: "",
+    phone: "",
+    whatsapp: "",
+    email: "",
+    start_date: "",
+    end_date: "",
+    rent_amount: "",
+  });
 
   const flash = useCallback((key: string) => {
     setSavedFlash(key);
@@ -108,6 +121,15 @@ export default function FieldPropertyDetailPage() {
       setStaff(staffData.staff ?? []);
       setAmenities(amenitiesState(data.property.amenities));
       setAppliances(appliancesState(data.property.appliances));
+      setTenantForm({
+        full_name: data.tenant?.full_name ?? "",
+        phone: data.tenant?.phone ?? "",
+        whatsapp: data.tenant?.whatsapp ?? "",
+        email: data.tenant?.email ?? "",
+        start_date: data.tenant?.start_date ?? "",
+        end_date: data.tenant?.end_date ?? "",
+        rent_amount: data.tenant?.rent_amount != null ? String(data.tenant.rent_amount) : "",
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load property.");
     }
@@ -266,6 +288,60 @@ export default function FieldPropertyDetailPage() {
               <Link href={`/dashboard/customers/${property.customer_id}`} className="mt-2 inline-flex min-h-[44px] items-center text-sm font-semibold text-[#0f172a]">
                 Open owner in Admin Portal
               </Link>
+            ) : null}
+          </section>
+
+          <section id="tenant" className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-semibold">Current Tenant / Occupant</h2>
+              <SavedHint show={savedFlash === "tenant"} />
+            </div>
+            {detail.tenant ? (
+              <div className="text-sm">
+                <p className="break-words font-semibold">{detail.tenant.full_name}</p>
+                {detail.tenant.end_date ? <p className="text-xs text-slate-500">Lease ends {detail.tenant.end_date}</p> : null}
+                <div className="mt-1 flex flex-wrap gap-3">
+                  {detail.tenant.phone ? <a className="inline-flex min-h-[44px] items-center font-semibold text-[#e18f0a]" href={`tel:${detail.tenant.phone}`}>Call</a> : null}
+                  {whatsappHref(detail.tenant.whatsapp || detail.tenant.phone) ? (
+                    <a className="inline-flex min-h-[44px] items-center font-semibold text-[#e18f0a]" href={whatsappHref(detail.tenant.whatsapp || detail.tenant.phone) ?? "#"} target="_blank" rel="noreferrer">WhatsApp</a>
+                  ) : null}
+                </div>
+              </div>
+            ) : (
+              <p className="text-sm text-slate-600">No tenant contact recorded yet.</p>
+            )}
+            {isOps ? (
+              <form
+                className="space-y-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  setSaving(true);
+                  void fieldFetch(`/api/field/properties/${params.id}/tenant`, {
+                    method: "POST",
+                    body: JSON.stringify({
+                      ...tenantForm,
+                      rent_amount: tenantForm.rent_amount || null,
+                    }),
+                  })
+                    .then(() => {
+                      flash("tenant");
+                      return load();
+                    })
+                    .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not save tenant."))
+                    .finally(() => setSaving(false));
+                }}
+              >
+                <input value={tenantForm.full_name} onChange={(e) => setTenantForm((prev) => ({ ...prev, full_name: e.target.value }))} required placeholder="Tenant name" className={fieldControl} />
+                <input value={tenantForm.phone} onChange={(e) => setTenantForm((prev) => ({ ...prev, phone: e.target.value }))} placeholder="Phone" className={fieldControl} />
+                <input value={tenantForm.whatsapp} onChange={(e) => setTenantForm((prev) => ({ ...prev, whatsapp: e.target.value }))} placeholder="WhatsApp" className={fieldControl} />
+                <input value={tenantForm.email} onChange={(e) => setTenantForm((prev) => ({ ...prev, email: e.target.value }))} placeholder="Email" className={fieldControl} />
+                <input type="date" value={tenantForm.start_date} onChange={(e) => setTenantForm((prev) => ({ ...prev, start_date: e.target.value }))} className={fieldControl} />
+                <input type="date" value={tenantForm.end_date} onChange={(e) => setTenantForm((prev) => ({ ...prev, end_date: e.target.value }))} className={fieldControl} />
+                <input type="number" value={tenantForm.rent_amount} onChange={(e) => setTenantForm((prev) => ({ ...prev, rent_amount: e.target.value }))} placeholder="Rent amount" className={fieldControl} />
+                <button type="submit" disabled={saving} className={`${fieldButton} w-full bg-[#0f172a] text-white`}>
+                  {saving ? <Spinner label="Saving…" /> : detail.tenant ? "Update tenant" : "Add tenant"}
+                </button>
+              </form>
             ) : null}
           </section>
 

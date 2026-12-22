@@ -6,6 +6,7 @@ import { daysVacant } from "@/lib/field/dates";
 import { isUuid, jsonError, migrationHint, readJson } from "@/lib/field/http";
 import { cadenceForOpsMode, syncVisitSchedule } from "@/lib/field/schedules";
 import { loadOwnerMap } from "@/lib/field/owners";
+import { loadActiveTenant, propertyNeedsTenantHint } from "@/lib/field/tenants";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -101,6 +102,13 @@ export async function GET(_request: Request, { params }: { params: { id: string 
       stageProgress.push({ ...stage, done, total, latestTaskId: latest?.id ?? null });
     }
 
+    let tenant = null;
+    try {
+      tenant = await loadActiveTenant(auth.session.supabase, params.id);
+    } catch {
+      tenant = null;
+    }
+
     return NextResponse.json({
       property: {
         ...property,
@@ -110,6 +118,8 @@ export async function GET(_request: Request, { params }: { params: { id: string 
         primary_pm_name: property.primary_pm_id ? staffNames.get(property.primary_pm_id) ?? null : null,
       },
       owner,
+      tenant,
+      needsTenant: propertyNeedsTenantHint(property) && !tenant,
       keys: keys ?? null,
       keyEvents: events ?? [],
       stages: stageProgress,

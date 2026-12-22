@@ -19,6 +19,10 @@ import { whatsappHref } from "@/lib/field/owners";
 import { occupancyBadge, propertyPrimaryLabel } from "@/lib/field/property-label";
 import { displayReuseValue } from "@/lib/field/reuse";
 import { createClient } from "@/lib/supabase";
+import InspectionForm from "@/components/field/InspectionForm";
+import { isInspectionTaskType, normalizeInspectionData, type InspectionData } from "@/lib/field/inspection-schema";
+import { PHOTO_SECTION_KEYS, validatePhotoBatch } from "@/lib/field/photo-batch";
+import type { TenantContact } from "@/lib/field/tenants";
 
 type ChecklistItem = {
   id: string;
@@ -33,7 +37,14 @@ type ChecklistItem = {
   exception_reason?: string | null;
 };
 
-type Attachment = { id: string; kind: string; storage_path: string; signedUrl: string | null };
+type Attachment = {
+  id: string;
+  kind: string;
+  storage_path: string;
+  signedUrl: string | null;
+  section_key?: string | null;
+  caption?: string | null;
+};
 
 type Detail = {
   task: {
@@ -66,7 +77,18 @@ type Detail = {
     ops_mode: string | null;
   } | null;
   owner: { name: string | null; phone: string | null; whatsapp: string | null; preferred_contact: string | null } | null;
-  previousVisits: { id: string; visit_kind: string; completed_at: string | null; owner_summary: string | null; internal_notes: string | null }[];
+  tenant?: TenantContact | null;
+  needsTenant?: boolean;
+  inspection?: InspectionData | null;
+  previousVisits: {
+    id: string;
+    visit_kind: string;
+    completed_at: string | null;
+    owner_summary: string | null;
+    internal_notes: string | null;
+    overall_condition?: string | null;
+    inspection_data?: InspectionData | null;
+  }[];
   keys: { holder_type: string; holder_name: string | null; copies_count?: number } | null;
   skippedBlockers?: number;
   activity?: { id: string; created_at: string; actor_email: string | null; action: string; summary: string }[];
@@ -104,6 +126,11 @@ export default function FieldTaskDetailPage() {
   const [showActivity, setShowActivity] = useState(false);
   const [skipReason, setSkipReason] = useState<Record<string, string>>({});
   const [itemNotes, setItemNotes] = useState<Record<string, string>>({});
+  const [inspection, setInspection] = useState<InspectionData | null>(null);
+  const [inspectionSaving, setInspectionSaving] = useState(false);
+  const [photoSection, setPhotoSection] = useState("general");
+  const [uploadProgress, setUploadProgress] = useState<string | null>(null);
+  const [lightbox, setLightbox] = useState<string | null>(null);
 
   const flashSaved = useCallback((key: string) => {
     setSavedFlash(key);
@@ -121,6 +148,7 @@ export default function FieldTaskDetailPage() {
       ]);
       setDetail(data);
       setSession(me);
+      setInspection(data.inspection ? normalizeInspectionData(data.inspection) : null);
       setNotes(data.task.internal_notes ?? "");
       setSummary(data.task.owner_visible_summary ?? "");
       setCountsAsQuarterly(data.visit?.counts_as_quarterly === true);
@@ -292,21 +320,32 @@ export default function FieldTaskDetailPage() {
     }
   }
 
-  async function uploadFiles(fileList: FileList | null) {
+  async function uploadFiles(fileList: FileList | null, sectionKey = photoSection) {
     if (!fileList?.length || !canEdit) return;
+    const files = Array.from(fileList);
+    const photosOnly = files.every((file) => file.type.startsWith("image/") || /\.hei[cf]$/i.test(file.name));
+    if (photosOnly) {
+      const batch = validatePhotoBatch(files.length);
+      if (!batch.ok) {
+        setError(batch.error);
+        return;
+      }
+    }
     setError(null);
     setUploading(true);
     try {
       const supabase = createClient();
-      for (const raw of Array.from(fileList)) {
-        const file = await compressImageFile(raw);
+      for (let index = 0; index < files.length; index += 1) {
+        const raw = files[index];
+        setUploadProgress(`Uploading ${index + 1} of ${files.length}…`);
+        const file = raw.type === "application/pdf" ? raw : await compressImageFile(raw);
         const signed = await fieldFetch<{ path: string; token: string; kind: string }>(
           `/api/field/tasks/${params.id}/media/sign`,
           {
             method: "POST",
             body: JSON.stringify({
               filename: file.name,
-              contentType: file.type,
+              contentType: file.type || "image/jpeg",
               kind: file.type === "application/pdf" ? "document" : "photo",
               ...overridePayload(),
             }),
@@ -314,11 +353,16 @@ export default function FieldTaskDetailPage() {
         );
         const { error: uploadError } = await supabase.storage
           .from("task-media")
-          .uploadToSignedUrl(signed.path, signed.token, file, { contentType: file.type });
+          .uploadToSignedUrl(signed.path, signed.token, file, { contentType: file.type || "image/jpeg" });
         if (uploadError) throw new Error(uploadError.message);
         await fieldFetch(`/api/field/tasks/${params.id}/media/register`, {
           method: "POST",
-          body: JSON.stringify({ storage_path: signed.path, kind: signed.kind, ...overridePayload() }),
+          body: JSON.stringify({
+            storage_path: signed.path,
+            kind: signed.kind,
+            section_key: sectionKey,
+            ...overridePayload(),
+          }),
         });
       }
       await load();
@@ -327,11 +371,44 @@ export default function FieldTaskDetailPage() {
       setError(err instanceof Error ? err.message : "Upload failed.");
     } finally {
       setUploading(false);
+      setUploadProgress(null);
+    }
+  }
+
+  async function deletePhoto(attachmentId: string) {
+    if (!canEdit) return;
+    try {
+      await fieldFetch(`/api/field/tasks/${params.id}/media/${attachmentId}`, {
+        method: "DELETE",
+        body: JSON.stringify(overridePayload()),
+      });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete photo.");
+    }
+  }
+
+  async function saveInspection() {
+    if (!canEdit || !inspection) return;
+    setInspectionSaving(true);
+    try {
+      await fieldFetch(`/api/field/tasks/${params.id}/inspection`, {
+        method: "POST",
+        body: JSON.stringify({ inspection_data: inspection, sync_appliances: true, ...overridePayload() }),
+      });
+      flashSaved("inspection");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save inspection.");
+    } finally {
+      setInspectionSaving(false);
     }
   }
 
   const task = detail?.task;
   const wa = whatsappHref(detail?.owner?.whatsapp || detail?.owner?.phone);
+  const tenantWa = whatsappHref(detail?.tenant?.whatsapp || detail?.tenant?.phone);
+  const photos = (detail?.attachments ?? []).filter((attachment) => attachment.kind === "photo");
+  const inspectionTask = !!task && isInspectionTaskType(task.task_type);
   const progress = required.length ? Math.round((requiredDone / required.length) * 100) : 0;
   const propertyLabel = detail?.property
     ? propertyPrimaryLabel({ ...detail.property, owner_name: detail.owner?.name })
@@ -441,8 +518,25 @@ export default function FieldTaskDetailPage() {
             {detail.property?.full_address ? (
               <p className="break-words text-xs text-slate-500">{detail.property.full_address}</p>
             ) : null}
+            {detail.tenant ? (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
+                <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">Tenant / Occupant</p>
+                <p className="mt-1 break-words font-semibold">{detail.tenant.full_name}</p>
+                {detail.tenant.end_date ? <p className="text-xs text-slate-600">Lease ends {detail.tenant.end_date}</p> : null}
+                <div className="mt-1 flex flex-wrap gap-3">
+                  {detail.tenant.phone ? <a className="inline-flex min-h-[44px] items-center font-semibold text-[#e18f0a]" href={`tel:${detail.tenant.phone}`}>Call</a> : null}
+                  {tenantWa ? <a className="inline-flex min-h-[44px] items-center font-semibold text-[#e18f0a]" href={tenantWa} target="_blank" rel="noreferrer">WhatsApp</a> : null}
+                </div>
+              </div>
+            ) : detail.needsTenant && detail.property ? (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+                No tenant contact recorded yet.{" "}
+                <Link href={`/field/properties/${detail.property.id}#tenant`} className="font-semibold underline">+ Add tenant on Property Master →</Link>
+              </p>
+            ) : null}
             {detail.owner ? (
               <div className="text-sm">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Owner</p>
                 <p className="break-words font-medium">{detail.owner.name}</p>
                 <div className="mt-1 flex flex-wrap gap-3">
                   {detail.owner.phone ? <a className="inline-flex min-h-[44px] items-center font-semibold text-[#e18f0a]" href={`tel:${detail.owner.phone}`}>Call</a> : null}
@@ -455,6 +549,77 @@ export default function FieldTaskDetailPage() {
             ) : null}
           </section>
 
+          {inspectionTask && inspection ? (
+            <div className="space-y-2">
+              <div className="flex items-center justify-end">
+                <SavedHint show={savedFlash === "inspection"} />
+              </div>
+              <InspectionForm
+                value={inspection}
+                disabled={!canEdit}
+                previousVisits={detail.previousVisits}
+                saving={inspectionSaving}
+                onChange={setInspection}
+                onSave={() => void saveInspection()}
+              />
+            </div>
+          ) : null}
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-semibold">Photos</h2>
+              <SavedHint show={savedFlash === "photos"} />
+            </div>
+            <select value={photoSection} onChange={(e) => setPhotoSection(e.target.value)} className={fieldControl}>
+              {PHOTO_SECTION_KEYS.map((key) => (
+                <option key={key} value={key}>{key.replaceAll("_", " ")}</option>
+              ))}
+            </select>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <label className={`inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#0f172a] px-3 py-2 text-sm font-semibold text-white ${canEdit && !uploading ? "cursor-pointer" : "opacity-50"}`}>
+                Take photo
+                <input type="file" accept="image/*" capture="environment" className="hidden" disabled={!canEdit || uploading} onChange={(e) => void uploadFiles(e.target.files)} />
+              </label>
+              <label className={`inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold ${canEdit && !uploading ? "cursor-pointer" : "opacity-50"}`}>
+                Add photos (up to 20)
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/heic" multiple className="hidden" disabled={!canEdit || uploading} onChange={(e) => void uploadFiles(e.target.files)} />
+              </label>
+            </div>
+            {uploadProgress ? <p className="text-sm font-semibold text-slate-700">{uploadProgress}</p> : null}
+            {photos.length === 0 ? (
+              <p className="text-sm text-slate-500">No photos yet.</p>
+            ) : (
+              <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+                {photos.map((photo) => (
+                  <figure key={photo.id} className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                    {photo.signedUrl ? (
+                      <button type="button" onClick={() => setLightbox(photo.signedUrl)} className="block w-full">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={photo.signedUrl} alt={photo.caption || photo.section_key || "Task photo"} className="h-28 w-full object-cover" />
+                      </button>
+                    ) : (
+                      <div className="flex h-28 items-center justify-center text-xs text-slate-500">No preview</div>
+                    )}
+                    <figcaption className="flex items-center justify-between gap-1 px-2 py-1 text-[11px]">
+                      <span className="truncate font-semibold">{photo.section_key || "general"}</span>
+                      {canEdit ? (
+                        <button type="button" onClick={() => void deletePhoto(photo.id)} className="min-h-[44px] px-2 font-semibold text-red-700">Delete</button>
+                      ) : null}
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {lightbox ? (
+            <button type="button" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={() => setLightbox(null)}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={lightbox} alt="Full size task photo" className="max-h-full max-w-full object-contain" />
+            </button>
+          ) : null}
+
+          {!inspectionTask ? (
           <section className="rounded-2xl border border-slate-200 bg-white p-4">
             <div className="mb-2 flex flex-wrap justify-between gap-2 text-sm">
               <span>{requiredDone} of {required.length} required done</span>
@@ -522,6 +687,7 @@ export default function FieldTaskDetailPage() {
               })}
             </ul>
           </section>
+          ) : null}
 
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
             <div className="flex items-center justify-between">
