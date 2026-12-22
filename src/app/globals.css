@@ -33,6 +33,19 @@ body {
   font-size: 16px;
 }
 
+.field-app a,
+.field-app button {
+  touch-action: manipulation;
+}
+
+.field-app header {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 14px);
+}
+
+.field-app nav {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 @media (min-width: 640px) {
   .field-app input,
   .field-app select,

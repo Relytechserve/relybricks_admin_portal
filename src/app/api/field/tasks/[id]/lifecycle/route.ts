@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireFieldSession, requireOpsSession } from "@/lib/require-field-session";
+import { requireFieldSession } from "@/lib/require-field-session";
 import { loadTaskForSession } from "@/lib/field/access";
 import { BLOCK_REASONS, EXCEPTION_TYPES } from "@/lib/field/execution";
 import { isUuid, jsonError, readJson } from "@/lib/field/http";
@@ -37,8 +37,9 @@ export async function POST(request: Request, { params }: { params: { id: string 
     const reason = (body.reason ?? "").trim();
 
     if (body.action === "assign" || body.action === "reassign") {
-      const ops = await requireOpsSession();
-      if (!ops.ok) return ops.response;
+      if (!auth.session.isOps) {
+        return jsonError("Only org admins and ops managers can do this.", 403);
+      }
       if (!reason) return jsonError("Give a reason for the assignment.", 400);
       const assigneeId = body.assignee_id || (body.action === "assign" ? auth.session.user.id : null);
       if (!assigneeId || !isUuid(assigneeId)) return jsonError("Choose a staff member.", 400);

@@ -63,19 +63,21 @@ export async function instantiateChecklistForTask(options: {
   let property: Record<string, unknown> | null = null;
   let keys: Record<string, unknown> | null = null;
   if (propertyId) {
-    const { data: propertyRow } = await supabase
-      .from("customer_properties")
-      .select(
-        "full_address, city, area, property_bhk, property_sqft, property_furnishing, amenities, appliances, owner_preferences, target_rent, rental_value",
-      )
-      .eq("id", propertyId)
-      .maybeSingle();
+    const [{ data: propertyRow }, { data: keyRow }] = await Promise.all([
+      supabase
+        .from("customer_properties")
+        .select(
+          "full_address, city, area, property_bhk, property_sqft, property_furnishing, amenities, appliances, owner_preferences, target_rent, rental_value",
+        )
+        .eq("id", propertyId)
+        .maybeSingle(),
+      supabase
+        .from("key_custody")
+        .select("holder_type, holder_name, copies_count")
+        .eq("customer_property_id", propertyId)
+        .maybeSingle(),
+    ]);
     property = propertyRow;
-    const { data: keyRow } = await supabase
-      .from("key_custody")
-      .select("holder_type, holder_name, copies_count")
-      .eq("customer_property_id", propertyId)
-      .maybeSingle();
     keys = keyRow;
   }
 

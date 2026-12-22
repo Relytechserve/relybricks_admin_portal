@@ -26,19 +26,20 @@ export async function POST(request: Request, { params }: { params: { id: string 
     if (!gate.ok) return jsonError(gate.error, gate.status);
 
     const startedAt = task.started_at ?? new Date().toISOString();
-    const { data, error } = await auth.session.supabase
-      .from("tasks")
-      .update({ status: "in_progress", started_at: startedAt })
-      .eq("id", task.id)
-      .select("*")
-      .single();
+    const [{ data, error }] = await Promise.all([
+      auth.session.supabase
+        .from("tasks")
+        .update({ status: "in_progress", started_at: startedAt })
+        .eq("id", task.id)
+        .select("*")
+        .single(),
+      auth.session.supabase
+        .from("visits")
+        .update({ started_at: startedAt })
+        .eq("task_id", task.id)
+        .is("started_at", null),
+    ]);
     if (error) return jsonError(error.message, 500);
-
-    await auth.session.supabase
-      .from("visits")
-      .update({ started_at: startedAt })
-      .eq("task_id", task.id)
-      .is("started_at", null);
 
     return NextResponse.json({ task: data });
   } catch (err) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { fieldButton, fieldControl, fieldPill } from "@/components/field/field-classes";
+import { fieldButton, fieldCheck, fieldControl, fieldPill } from "@/components/field/field-classes";
 import {
   ESCALATION_FLAGS,
   INSPECTION_SECTIONS,
@@ -44,7 +44,7 @@ function OutcomePills({
   onChange: (outcome: CheckOutcome) => void;
 }) {
   return (
-    <div className="mt-2 flex flex-wrap gap-2">
+    <div className="mt-2 flex flex-wrap gap-2.5">
       {(["ok", "issue", "na"] as const).map((outcome) => (
         <button
           key={outcome}
@@ -75,7 +75,7 @@ function RoomCard({
   const status = sectionStatusLabel(section);
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-3">
-      <div className="flex min-w-0 items-start gap-2">
+      <div className="flex min-w-0 flex-wrap items-start gap-2.5">
         <button type="button" onClick={() => setOpen((value) => !value)} className="inline-flex min-h-[44px] min-w-0 flex-1 flex-col items-start justify-center text-left leading-tight">
           <span className="block break-words font-semibold">{section.label}</span>
           <span className="mt-1 inline-flex">
@@ -96,10 +96,10 @@ function RoomCard({
         <div className="mt-3 space-y-3">
           {section.key === "entrance" ? (
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <label className="inline-flex min-h-[44px] items-center gap-2 text-sm leading-tight">
+              <label className={fieldCheck}>
                 <input
                   type="checkbox"
-                  className="h-5 w-5"
+                  className="h-5 w-5 shrink-0"
                   disabled={disabled}
                   checked={section.keys_available === true}
                   onChange={(event) => onChange({ ...section, keys_available: event.target.checked })}
@@ -207,18 +207,20 @@ export default function InspectionForm({
         ) : (
           <p className="text-sm text-slate-500">No previous visit on this property yet.</p>
         )}
-        <label className="inline-flex min-h-[44px] items-center gap-2 text-sm leading-tight">
-          <input type="checkbox" className="h-5 w-5" disabled={disabled} checked={value.pre_visit.access_confirmed} onChange={(e) => onChange({ ...value, pre_visit: { ...value.pre_visit, access_confirmed: e.target.checked } })} />
-          Access confirmed
-        </label>
-        <label className="inline-flex min-h-[44px] items-center gap-2 text-sm leading-tight">
-          <input type="checkbox" className="h-5 w-5" disabled={disabled} checked={value.pre_visit.camera_ready} onChange={(e) => onChange({ ...value, pre_visit: { ...value.pre_visit, camera_ready: e.target.checked } })} />
-          Camera ready
-        </label>
-        <label className="inline-flex min-h-[44px] items-center gap-2 text-sm leading-tight">
-          <input type="checkbox" className="h-5 w-5" disabled={disabled} checked={value.pre_visit.previous_issues_reviewed} onChange={(e) => onChange({ ...value, pre_visit: { ...value.pre_visit, previous_issues_reviewed: e.target.checked } })} />
-          Previous issues reviewed
-        </label>
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-x-4 sm:gap-y-2.5">
+          <label className={fieldCheck}>
+            <input type="checkbox" className="h-5 w-5 shrink-0" disabled={disabled} checked={value.pre_visit.access_confirmed} onChange={(e) => onChange({ ...value, pre_visit: { ...value.pre_visit, access_confirmed: e.target.checked } })} />
+            <span>Access confirmed</span>
+          </label>
+          <label className={fieldCheck}>
+            <input type="checkbox" className="h-5 w-5 shrink-0" disabled={disabled} checked={value.pre_visit.camera_ready} onChange={(e) => onChange({ ...value, pre_visit: { ...value.pre_visit, camera_ready: e.target.checked } })} />
+            <span>Camera ready</span>
+          </label>
+          <label className={fieldCheck}>
+            <input type="checkbox" className="h-5 w-5 shrink-0" disabled={disabled} checked={value.pre_visit.previous_issues_reviewed} onChange={(e) => onChange({ ...value, pre_visit: { ...value.pre_visit, previous_issues_reviewed: e.target.checked } })} />
+            <span>Previous issues reviewed</span>
+          </label>
+        </div>
         <textarea value={value.pre_visit.note} disabled={disabled} onChange={(e) => onChange({ ...value, pre_visit: { ...value.pre_visit, note: e.target.value } })} placeholder="Pre-visit notes" className={fieldControl} rows={2} />
       </section>
 
@@ -298,7 +300,7 @@ export default function InspectionForm({
         <RoomCard section={value.rooms.pest} disabled={disabled} onChange={(next) => setRoom("pest", next)} />
         <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2">
           <h4 className="font-semibold">Mould / Damp / Water Damage</h4>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2.5">
             {[true, false].map((present) => (
               <button key={String(present)} type="button" disabled={disabled} onClick={() => onChange({ ...value, mould: { ...value.mould, present } })} className={`${fieldPill} ${value.mould.present === present ? "bg-[#0f172a] text-white" : "bg-slate-100"}`}>
                 {present ? "Present" : "None"}
@@ -306,7 +308,7 @@ export default function InspectionForm({
             ))}
           </div>
           <input value={value.mould.location} disabled={disabled} onChange={(e) => onChange({ ...value, mould: { ...value.mould, location: e.target.value } })} placeholder="Location" className={fieldControl} />
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2.5">
             {(["minor", "moderate", "severe"] as const).map((severity) => (
               <button key={severity} type="button" disabled={disabled} onClick={() => onChange({ ...value, mould: { ...value.mould, severity } })} className={`${fieldPill} ${value.mould.severity === severity ? "bg-[#0f172a] text-white" : "bg-slate-100"}`}>
                 {severity}
@@ -318,11 +320,11 @@ export default function InspectionForm({
         <RoomCard section={value.rooms.structural} disabled={disabled} note={value.structural_note} onChange={(next) => setRoom("structural", next)} />
         <RoomCard section={value.rooms.security} disabled={disabled} onChange={(next) => setRoom("security", next)} />
         <section className={`rounded-2xl border p-4 ${value.immediate_escalation ? "border-red-300 bg-red-50" : "border-slate-200 bg-white"}`}>
-          <label className="inline-flex min-h-[44px] items-center gap-2 font-semibold leading-tight">
-            <input type="checkbox" className="h-5 w-5" disabled={disabled} checked={value.immediate_escalation} onChange={(e) => onChange({ ...value, immediate_escalation: e.target.checked })} />
+          <label className={`${fieldCheck} font-semibold`}>
+            <input type="checkbox" className="h-5 w-5 shrink-0" disabled={disabled} checked={value.immediate_escalation} onChange={(e) => onChange({ ...value, immediate_escalation: e.target.checked })} />
             Immediate escalation
           </label>
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="mt-2 flex flex-wrap gap-2.5">
             {ESCALATION_FLAGS.map((flag) => {
               const on = value.escalation_flags.includes(flag);
               return (
@@ -400,7 +402,7 @@ export default function InspectionForm({
         {value.cleanliness.map((row, index) => (
           <div key={row.area} className="space-y-2">
             <p className="text-sm font-medium">{row.area}</p>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2.5">
               {(["good", "average", "poor"] as const).map((rating) => (
                 <button key={rating} type="button" disabled={disabled} onClick={() => onChange({ ...value, cleanliness: value.cleanliness.map((item, i) => (i === index ? { ...item, rating } : item)) })} className={`${fieldPill} ${row.rating === rating ? "bg-[#0f172a] text-white" : "bg-slate-100"}`}>
                   {rating}
@@ -415,7 +417,7 @@ export default function InspectionForm({
       <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
         <h3 className="font-semibold">Tenant / Occupant Discussion</h3>
         <p className="text-xs text-slate-500">Ask about plumbing, electrical, AC, appliances, pests, water, internet, common areas, security, and any unresolved complaint.</p>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2.5">
           {TENANT_ISSUE_TOGGLES.map((issue) => {
             const on = value.tenant_discussion.issues.includes(issue);
             return (
@@ -472,7 +474,7 @@ export default function InspectionForm({
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
         <h3 className="font-semibold">Final Rating & Sign-off</h3>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2.5">
           {(["excellent", "good", "fair", "poor", "critical"] as const).map((rating) => (
             <button key={rating} type="button" disabled={disabled} onClick={() => onChange({ ...value, final: { ...value.final, overall_condition: rating } })} className={`${fieldPill} ${value.final.overall_condition === rating ? "bg-[#0f172a] text-white" : "bg-slate-100"}`}>
               {rating}
@@ -488,7 +490,7 @@ export default function InspectionForm({
           <option value="tenant_action">Tenant action</option>
           <option value="emergency">Emergency</option>
         </select>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2.5">
           <button type="button" disabled={disabled} onClick={() => onChange({ ...value, final: { ...value.final, follow_up_required: true } })} className={`${fieldPill} ${value.final.follow_up_required ? "bg-[#0f172a] text-white" : "bg-slate-100"}`}>Follow-up yes</button>
           <button type="button" disabled={disabled} onClick={() => onChange({ ...value, final: { ...value.final, follow_up_required: false, follow_up_date: "" } })} className={`${fieldPill} ${!value.final.follow_up_required ? "bg-[#0f172a] text-white" : "bg-slate-100"}`}>Follow-up no</button>
         </div>

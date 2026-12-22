@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import FieldNavProgress from "@/components/field/FieldNavProgress";
 
 const TABS = [
   { href: "/field", label: "My Day" },
@@ -26,7 +27,8 @@ export default function FieldShell({
 
   return (
     <div className="field-app min-h-screen min-w-0 overflow-x-hidden bg-[#f8fafc] text-slate-900">
-      <header className="sticky top-0 z-20 bg-[#0f172a] text-white px-4 py-4 shadow">
+      <FieldNavProgress />
+      <header className="sticky top-0 z-20 bg-[#0f172a] px-4 pb-4 pt-[calc(env(safe-area-inset-top,0px)+0.875rem)] text-white shadow">
         <div className="mx-auto min-w-0 max-w-lg md:max-w-5xl">
           <p className="text-[11px] uppercase tracking-[0.18em] text-amber-400">Relybricks Field</p>
           <h1 className="mt-1 break-words text-xl font-semibold">{title}</h1>
@@ -35,7 +37,9 @@ export default function FieldShell({
       </header>
       <main
         className={`mx-auto min-w-0 max-w-lg px-4 py-4 md:max-w-5xl ${
-          actionBar ? "pb-44" : "pb-28"
+          actionBar
+            ? "pb-[calc(11rem+env(safe-area-inset-bottom,0px))]"
+            : "pb-[calc(7rem+env(safe-area-inset-bottom,0px))]"
         }`}
       >
         {children}
@@ -45,7 +49,7 @@ export default function FieldShell({
           <div className="mx-auto min-w-0 max-w-lg md:max-w-5xl">{actionBar}</div>
         </div>
       ) : null}
-      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]">
+      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom,0px)]">
         <div className="mx-auto grid max-w-lg grid-cols-4 md:max-w-5xl">
           {TABS.map((tab) => {
             const active =
@@ -56,7 +60,8 @@ export default function FieldShell({
               <Link
                 key={tab.href}
                 href={tab.href}
-                className={`inline-flex min-h-[44px] items-center justify-center text-center text-xs font-semibold leading-tight ${
+                prefetch
+                className={`inline-flex min-h-[44px] items-center justify-center text-center text-xs font-semibold leading-tight transition-transform active:scale-95 ${
                   active ? "text-[#e18f0a]" : "text-slate-500"
                 }`}
               >

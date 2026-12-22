@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { NextResponse } from "next/server";
 import type { User } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -19,10 +20,10 @@ function isOrgRole(value: string | null | undefined): value is OrgRole {
   return !!value && (ORG_ROLES as readonly string[]).includes(value);
 }
 
-export async function getFieldSession(): Promise<
+export const getFieldSession = cache(async (): Promise<
   | { ok: true; session: FieldSession }
   | { ok: false; status: 401 | 403 | 500; error: string }
-> {
+> => {
   const supabase = await createServerSupabase();
   if (!supabase) {
     return {
@@ -41,18 +42,15 @@ export async function getFieldSession(): Promise<
     return { ok: false, status: 401, error: "You must be signed in as staff." };
   }
 
-  const { data: memberships } = await supabase
-    .from("org_members")
-    .select("organization_id, role, display_name, is_active, created_at")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: true })
-    .limit(10);
-
-  const { data: relybricks } = await supabase
-    .from("organizations")
-    .select("id")
-    .eq("slug", "relybricks")
-    .maybeSingle();
+  const [{ data: memberships }, { data: relybricks }] = await Promise.all([
+    supabase
+      .from("org_members")
+      .select("organization_id, role, display_name, is_active, created_at")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: true })
+      .limit(10),
+    supabase.from("organizations").select("id").eq("slug", "relybricks").maybeSingle(),
+  ]);
 
   const membership =
     (memberships ?? []).find(
@@ -96,13 +94,7 @@ export async function getFieldSession(): Promise<
     return { ok: false, status: 403, error: "Only staff can use the field app." };
   }
 
-  const { data: org } = await supabase
-    .from("organizations")
-    .select("id")
-    .eq("slug", "relybricks")
-    .maybeSingle();
-
-  if (!org?.id) {
+  if (!relybricks?.id) {
     return { ok: false, status: 403, error: "Relybricks organisation is not available." };
   }
 
@@ -110,7 +102,7 @@ export async function getFieldSession(): Promise<
     ok: true,
     session: {
       user,
-      orgId: org.id,
+      orgId: relybricks.id,
       orgRole: "org_admin",
       isOps: true,
       isFieldPm: false,
@@ -122,7 +114,7 @@ export async function getFieldSession(): Promise<
       supabase,
     },
   };
-}
+});
 
 export async function requireFieldSession(): Promise<
   { ok: true; session: FieldSession } | { ok: false; response: NextResponse }
