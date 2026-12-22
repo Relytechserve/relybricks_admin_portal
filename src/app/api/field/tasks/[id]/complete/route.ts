@@ -43,13 +43,13 @@ export async function POST(request: Request, { params }: { params: { id: string 
     }
     if (task.status === "cancelled") return jsonError("Cancelled tasks cannot be completed.", 400);
 
-    const remaining = isInspectionTaskType(task.task_type)
-      ? 0
-      : await blockersRemaining(auth.session.supabase, task.id);
+    const [remaining, skipped] = await Promise.all([
+      isInspectionTaskType(task.task_type) ? Promise.resolve(0) : blockersRemaining(auth.session.supabase, task.id),
+      skippedBlockers(auth.session.supabase, task.id),
+    ]);
     if (remaining > 0) {
       return jsonError(`Complete the ${remaining} blocker checklist item(s) first.`, 400);
     }
-    const skipped = await skippedBlockers(auth.session.supabase, task.id);
 
     const completedAt = new Date().toISOString();
     const updates: Record<string, unknown> = {

@@ -1,6 +1,7 @@
+import { cache } from "react";
 import type { FieldSession } from "@/lib/require-field-session";
 
-export async function assignedPropertyIds(session: FieldSession): Promise<string[]> {
+export const assignedPropertyIds = cache(async (session: FieldSession): Promise<string[]> => {
   const { data, error } = await session.supabase
     .from("property_assignments")
     .select("customer_property_id")
@@ -10,29 +11,29 @@ export async function assignedPropertyIds(session: FieldSession): Promise<string
 
   if (error) throw new Error(error.message);
   return (data ?? []).map((row) => row.customer_property_id as string);
-}
+});
 
 export async function canAccessProperty(session: FieldSession, propertyId: string): Promise<boolean> {
   if (session.isOps) return true;
   const ids = await assignedPropertyIds(session);
   if (ids.includes(propertyId)) return true;
 
-  const { data } = await session.supabase
-    .from("customer_properties")
-    .select("id")
-    .eq("id", propertyId)
-    .eq("primary_pm_id", session.user.id)
-    .maybeSingle();
-  if (data) return true;
-
-  const { data: assignedTask } = await session.supabase
-    .from("tasks")
-    .select("id")
-    .eq("customer_property_id", propertyId)
-    .eq("assignee_id", session.user.id)
-    .limit(1)
-    .maybeSingle();
-  return !!assignedTask;
+  const [{ data }, { data: assignedTask }] = await Promise.all([
+    session.supabase
+      .from("customer_properties")
+      .select("id")
+      .eq("id", propertyId)
+      .eq("primary_pm_id", session.user.id)
+      .maybeSingle(),
+    session.supabase
+      .from("tasks")
+      .select("id")
+      .eq("customer_property_id", propertyId)
+      .eq("assignee_id", session.user.id)
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  return !!data || !!assignedTask;
 }
 
 export async function canAccessTask(

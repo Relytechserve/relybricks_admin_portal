@@ -1,50 +1,20 @@
 import { NextResponse } from "next/server";
 import { requireFieldSession, requireOpsSession } from "@/lib/require-field-session";
 import { jsonError, readJson } from "@/lib/field/http";
-import { loadOwnerMap } from "@/lib/field/owners";
+import { loadFieldZones } from "@/lib/field/queries";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-function localityMatch(property: { area?: string | null; city?: string | null }, localities: string[]) {
-  const haystack = [property.area, property.city].filter(Boolean).map((value) => String(value).toLowerCase());
-  return localities.some((locality) => {
-    const needle = locality.trim().toLowerCase();
-    return needle && haystack.some((value) => value.includes(needle) || needle.includes(value));
-  });
-}
 
 export async function GET() {
   const auth = await requireFieldSession();
   if (!auth.ok) return auth.response;
 
-  const { data, error } = await auth.session.supabase
-    .from("zones")
-    .select("id, name, description, localities, created_at, updated_at")
-    .eq("organization_id", auth.session.orgId)
-    .order("name");
-  if (error) return jsonError(error.message, 500);
-
-  const { data: properties } = await auth.session.supabase
-    .from("customer_properties")
-    .select("id, customer_id, area, city, zone_id");
-  const owners = await loadOwnerMap(
-    auth.session.supabase,
-    (properties ?? []).map((row) => row.customer_id).filter(Boolean),
-  );
-  const active = (properties ?? []).filter((row) => {
-    const owner = row.customer_id ? owners.get(row.customer_id) : null;
-    return !owner?.archived_at;
-  });
-
-  return NextResponse.json({
-    zones: (data ?? []).map((zone) => ({
-      ...zone,
-      matching_property_count: active.filter((property) =>
-        localityMatch(property, zone.localities ?? []),
-      ).length,
-    })),
-  });
+  try {
+    return NextResponse.json({ zones: await loadFieldZones(auth.session) });
+  } catch (err) {
+    return jsonError(err instanceof Error ? err.message : "Could not load zones.", 500);
+  }
 }
 
 type ZoneBody = {

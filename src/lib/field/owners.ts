@@ -17,14 +17,38 @@ export type OwnerSummary = {
 
 const OWNER_SELECT =
   "id, name, email, phone, whatsapp, preferred_contact, manager_name, manager_email, manager_phone, customer_location, notes, archived_at";
+const OWNER_LIST_SELECT = "id, name, archived_at";
 
 export async function loadOwnerMap(
   supabase: SupabaseClient,
   customerIds: string[],
+  options?: { slim?: boolean },
 ): Promise<Map<string, OwnerSummary>> {
   const map = new Map<string, OwnerSummary>();
   const unique = Array.from(new Set(customerIds.filter(Boolean)));
   if (unique.length === 0) return map;
+  if (options?.slim) {
+    const { data, error } = await supabase.from("customers").select(OWNER_LIST_SELECT).in("id", unique);
+    if (error) throw new Error(error.message);
+    for (const row of data ?? []) {
+      map.set(row.id, {
+        id: row.id,
+        name: row.name ?? null,
+        email: null,
+        phone: null,
+        whatsapp: null,
+        preferred_contact: null,
+        manager_name: null,
+        manager_email: null,
+        manager_phone: null,
+        customer_location: null,
+        notes: null,
+        archived_at: row.archived_at ?? null,
+      });
+    }
+    return map;
+  }
+
   const { data, error } = await supabase.from("customers").select(OWNER_SELECT).in("id", unique);
   if (error) throw new Error(error.message);
   for (const row of data ?? []) {

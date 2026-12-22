@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { createClient as createServiceClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -9,7 +10,7 @@ export function supabasePublicEnv(): { url: string; anonKey: string } | null {
   return { url, anonKey };
 }
 
-export async function createServerSupabase(): Promise<SupabaseClient | null> {
+export const createServerSupabase = cache(async (): Promise<SupabaseClient | null> => {
   const env = supabasePublicEnv();
   if (!env) return null;
 
@@ -26,7 +27,7 @@ export async function createServerSupabase(): Promise<SupabaseClient | null> {
       },
     },
   });
-}
+});
 
 export function createServiceSupabase(): SupabaseClient | null {
   const url = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim();

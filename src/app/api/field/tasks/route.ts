@@ -1,21 +1,17 @@
 import { NextResponse } from "next/server";
 import { requireFieldSession, requireOpsSession } from "@/lib/require-field-session";
-import { assignedPropertyIds } from "@/lib/field/access";
 import {
   TASK_PRIORITIES,
-  TASK_STATUSES,
   TASK_TYPES,
   TASK_TYPE_TO_STAGE,
   type TaskPriority,
   type TaskType,
 } from "@/lib/field/constants";
 import { instantiateChecklistForTask } from "@/lib/field/checklist";
-import { splitMyDayTasks } from "@/lib/field/dates";
-import { loadKeyMap, loadPropertyMap, withTaskFlags } from "@/lib/field/enrich";
 import { isUuid, jsonError, migrationHint, readJson } from "@/lib/field/http";
 import { loadOwnerMap } from "@/lib/field/owners";
-import { loadActiveTenantMap } from "@/lib/field/tenants";
 import { visitKindForTaskType } from "@/lib/field/visits";
+import { loadFieldTasks } from "@/lib/field/queries";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,112 +19,18 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const auth = await requireFieldSession();
   if (!auth.ok) return auth.response;
-  const { session } = auth;
   const url = new URL(request.url);
 
   try {
-    let query = session.supabase
-      .from("tasks")
-      .select("*")
-      .eq("organization_id", session.orgId)
-      .order("due_at", { ascending: true, nullsFirst: false });
-
-    const status = url.searchParams.get("status");
-    const type = url.searchParams.get("type");
-    const overdue = url.searchParams.get("overdue") === "1";
-    const mine = url.searchParams.get("mine") === "1";
-    const view = url.searchParams.get("view");
-    const review = url.searchParams.get("review") === "1";
-
-    if (review) {
-      query = query.eq("status", "completed");
-    } else if (status && (TASK_STATUSES as readonly string[]).includes(status)) {
-      query = query.eq("status", status);
-    }
-    if (type && (TASK_TYPES as readonly string[]).includes(type)) {
-      query = query.eq("task_type", type);
-    }
-    if (mine) {
-      query = query.eq("assignee_id", session.user.id);
-    } else if (session.isFieldPm) {
-      const propertyIds = await assignedPropertyIds(session);
-      if (propertyIds.length === 0) {
-        query = query.eq("assignee_id", session.user.id);
-      } else {
-        query = query.or(
-          `assignee_id.eq.${session.user.id},customer_property_id.in.(${propertyIds.join(",")})`,
-        );
-      }
-    }
-
-    const { data, error } = await query;
-    if (error) return jsonError(migrationHint(error.message), 500);
-
-    let tasks = (data ?? []).map(withTaskFlags);
-    if (overdue) tasks = tasks.filter((task) => task.overdue);
-
-    if (view === "myday") {
-      const split = splitMyDayTasks(tasks);
-      tasks = [...split.today, ...split.overdue];
-    }
-
-    const propertyIds = tasks
-      .map((task) => task.customer_property_id)
-      .filter((id): id is string => !!id);
-    const properties = await loadPropertyMap(session.supabase, propertyIds);
-    const keys = await loadKeyMap(session.supabase, propertyIds);
-    const owners = await loadOwnerMap(
-      session.supabase,
-      Array.from(properties.values())
-        .map((property) => property.customer_id)
-        .filter((id): id is string => !!id),
-    );
-    let tenants = new Map<string, { full_name: string }>();
-    try {
-      tenants = await loadActiveTenantMap(session.supabase, propertyIds);
-    } catch {
-      tenants = new Map();
-    }
-
-    const { data: staff } = await session.supabase
-      .from("org_members")
-      .select("user_id, display_name")
-      .eq("organization_id", session.orgId);
-    const staffNames = new Map((staff ?? []).map((row) => [row.user_id, row.display_name]));
-
-    const photoCounts = new Map<string, number>();
-    if (review && tasks.length > 0) {
-      const { data: attachments } = await session.supabase
-        .from("task_attachments")
-        .select("task_id, kind")
-        .in(
-          "task_id",
-          tasks.map((task) => task.id),
-        );
-      for (const attachment of attachments ?? []) {
-        if (attachment.kind !== "photo") continue;
-        photoCounts.set(attachment.task_id, (photoCounts.get(attachment.task_id) ?? 0) + 1);
-      }
-    }
-
-    const visible = tasks
-      .map((task) => {
-        const property = task.customer_property_id ? properties.get(task.customer_property_id) ?? null : null;
-        const owner = property?.customer_id ? owners.get(property.customer_id) ?? null : null;
-        return {
-          ...task,
-          property,
-          owner,
-          owner_name: owner?.name ?? null,
-          tenant_name: task.customer_property_id ? tenants.get(task.customer_property_id)?.full_name ?? null : null,
-          keys: task.customer_property_id ? keys.get(task.customer_property_id) ?? null : null,
-          assignee_name: task.assignee_id ? staffNames.get(task.assignee_id) ?? "Staff" : "Unassigned",
-          photo_count: photoCounts.get(task.id) ?? 0,
-        };
-      })
-      .filter((task) => !task.owner?.archived_at);
-
-    return NextResponse.json({ tasks: visible });
+    const tasks = await loadFieldTasks(auth.session, {
+      status: url.searchParams.get("status"),
+      type: url.searchParams.get("type"),
+      overdue: url.searchParams.get("overdue") === "1",
+      mine: url.searchParams.get("mine") === "1",
+      view: url.searchParams.get("view"),
+      review: url.searchParams.get("review") === "1",
+    });
+    return NextResponse.json({ tasks });
   } catch (err) {
     return jsonError(err instanceof Error ? migrationHint(err.message) : "Could not load tasks.", 500);
   }

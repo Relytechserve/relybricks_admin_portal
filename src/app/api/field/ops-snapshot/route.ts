@@ -29,6 +29,7 @@ export async function GET() {
     const owners = await loadOwnerMap(
       auth.session.supabase,
       (properties ?? []).map((row) => row.customer_id).filter(Boolean),
+      { slim: true },
     );
     const activeProperties = (properties ?? []).filter((row) => {
       const owner = row.customer_id ? owners.get(row.customer_id) : null;
