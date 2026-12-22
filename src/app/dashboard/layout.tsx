@@ -57,6 +57,12 @@ function SidebarIcon({ name }: { name: string }) {
           <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l9-9 9 9M5 10v10a1 1 0 001 1h4v-6h4v6h4a1 1 0 001-1V10" />
         </svg>
       );
+    case "zones":
+      return (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l5.447 2.724A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+        </svg>
+      );
     case "field":
       return (
         <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -83,6 +89,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const isReconciliation = pathname === "/dashboard/financial-reconciliation";
   const isInvoices = pathname?.startsWith("/dashboard/invoices") ?? false;
   const isTenants = pathname?.startsWith("/dashboard/tenants") ?? false;
+  const isZones = pathname?.startsWith("/dashboard/zones") ?? false;
 
   useEffect(() => {
     const supabase = createClient();
@@ -115,6 +122,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     },
     { href: "/dashboard/invoices", label: "Invoices", icon: "invoices", active: isInvoices },
     { href: "/dashboard/subscription", label: "Subscription", icon: "subscription", active: pathname?.startsWith("/dashboard/subscription") ?? false },
+    { href: "/dashboard/zones", label: "Zones", icon: "zones", active: isZones },
     { href: "/field", label: "Field App", icon: "field", active: pathname?.startsWith("/field") ?? false },
   ] as const;
 
@@ -286,6 +294,16 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                 }
               >
                 Reconciliation
+              </Link>
+              <Link
+                href="/dashboard/zones"
+                className={
+                  isZones
+                    ? "text-violet-700"
+                    : "hover:text-stone-900"
+                }
+              >
+                Zones
               </Link>
               <Link href="/field" className="hover:text-stone-900">
                 Field App

@@ -7,6 +7,7 @@ import { FieldListSkeleton } from "@/components/field/FieldSkeletons";
 import { fieldButton, fieldControl, fieldPill } from "@/components/field/field-classes";
 import { fieldFetch } from "@/lib/field/client";
 import PropertyIdentity from "@/components/field/PropertyIdentity";
+import RecommendedZoningPanel from "@/components/zones/RecommendedZoningPanel";
 
 type PropertyRow = {
   id: string;
@@ -221,6 +222,8 @@ export default function PropertiesClient({
           {showZones ? "Hide zones" : "Manage zones"}
         </button>
       ) : null}
+
+      {isOps && showZones ? <RecommendedZoningPanel onApplied={load} /> : null}
 
       {showZones ? (
         <section className="mb-4 space-y-4 rounded-2xl border border-slate-200 bg-white p-4">

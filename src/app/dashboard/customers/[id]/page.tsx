@@ -15,6 +15,7 @@ import { computeLifecycleStage } from "@/lib/lifecycle-stage";
  import { resolveTierPriceForCity } from "@/lib/subscription-tier-pricing";
  import AddPropertyTransactionForm from "./AddPropertyTransactionForm";
  import PropertyOpsStrip from "@/components/dashboard/PropertyOpsStrip";
+ import PropertyZoneAssigner from "@/components/zones/PropertyZoneAssigner";
  import DocumentShareToggles from "@/components/dashboard/DocumentShareToggles";
 
  type Customer = {
@@ -1647,6 +1648,12 @@ function joinName(title: string, first: string, last: string): string {
                              className="rounded-lg border border-stone-300 px-3 py-2 text-stone-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
                            />
                          </div>
+                         <PropertyZoneAssigner
+                           propertyId={prop.id}
+                           area={prop.area}
+                           city={prop.city}
+                           fullAddress={prop.full_address}
+                         />
                          <div className="flex flex-wrap items-center gap-2">
                            <select
                              value={prop.property_type ?? ""}
