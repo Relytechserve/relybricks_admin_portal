@@ -29,8 +29,13 @@ export default function FieldNavProgress() {
 
   if (!pending) return null;
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-[env(safe-area-inset-top,0px)] z-50 h-0.5 overflow-hidden bg-amber-200/40">
-      <div className="h-full w-1/2 animate-pulse bg-[#e18f0a]" />
+    <div
+      className="pointer-events-none fixed inset-x-0 top-[env(safe-area-inset-top,0px)] z-50 h-[3px] overflow-hidden bg-[#e18f0a]/20"
+      role="progressbar"
+      aria-label="Loading"
+      aria-busy="true"
+    >
+      <div className="field-nav-progress h-full w-1/3 rounded-full bg-[#e18f0a] shadow-[0_0_10px_rgba(225,143,10,0.85)]" />
     </div>
   );
 }

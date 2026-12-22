@@ -42,8 +42,17 @@ body {
   padding-top: calc(env(safe-area-inset-top, 0px) + 14px);
 }
 
-.field-app nav {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+@keyframes field-nav-progress {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+
+.field-nav-progress {
+  animation: field-nav-progress 1.05s ease-in-out infinite;
 }
 
 @media (min-width: 640px) {
