@@ -2,6 +2,7 @@
 
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import BrandLogo from "@/components/brand/BrandLogo";
 import { createClient } from "@/lib/supabase";
 import { safeNextPath } from "@/lib/recovery-link";
 
@@ -104,10 +105,19 @@ function AdminLoginForm() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-stone-100 px-4">
-      <div className="w-full max-w-sm bg-white p-8 rounded-2xl shadow-sm border border-stone-200">
-        <h1 className="text-xl font-semibold text-stone-900">Admin sign in</h1>
-        <p className="mt-2 text-sm text-stone-600">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#f8fafc] px-4 py-8">
+      <div className="mb-6 flex flex-col items-center text-center">
+        <span className="inline-flex rounded-2xl bg-[#0f172a] p-2 shadow-sm">
+          <BrandLogo size={64} priority />
+        </span>
+        <p className="mt-3 text-lg font-semibold text-[#0f172a]">Relybricks</p>
+        <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#e18f0a]">
+          Property Management
+        </p>
+      </div>
+      <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+        <h1 className="text-xl font-semibold text-[#0f172a]">Admin sign in</h1>
+        <p className="mt-2 text-sm text-slate-600">
           Enter your admin email and password.
         </p>
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
@@ -136,7 +146,7 @@ function AdminLoginForm() {
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
-              className="w-full px-4 py-3 rounded-xl border border-stone-300 focus:ring-2 focus:ring-blue-500 outline-none"
+              className="mt-1 w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:ring-2 focus:ring-[#e18f0a]"
               placeholder="admin@relybricks.com"
             />
           </div>
@@ -152,14 +162,14 @@ function AdminLoginForm() {
               name="password"
               type="password"
               required
-              className="w-full px-4 py-3 rounded-xl border border-stone-300 focus:ring-2 focus:ring-blue-500 outline-none"
+              className="mt-1 w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:ring-2 focus:ring-[#e18f0a]"
               placeholder="Your password"
             />
           </div>
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3 bg-blue-600 text-white font-semibold rounded-xl hover:bg-blue-500 disabled:opacity-70"
+            className="w-full rounded-xl bg-[#0f172a] py-3 font-semibold text-white hover:bg-slate-800 disabled:opacity-70"
           >
             {loading ? "Signing in..." : "Sign in"}
           </button>
@@ -167,7 +177,7 @@ function AdminLoginForm() {
             type="button"
             onClick={handleForgotPassword}
             disabled={recoveryLoading}
-            className="w-full py-2 text-sm text-blue-700 hover:text-blue-800 disabled:opacity-70"
+            className="w-full py-2 text-sm font-medium text-[#0f172a] hover:text-[#e18f0a] disabled:opacity-70"
           >
             {recoveryLoading ? "Sending reset email..." : "Forgot password?"}
           </button>

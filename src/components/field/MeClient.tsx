@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import BrandLogo from "@/components/brand/BrandLogo";
 import FieldShell, { ErrorBanner } from "@/components/field/FieldShell";
 import { fieldButton } from "@/components/field/field-classes";
 import { fieldFetch } from "@/lib/field/client";
@@ -37,6 +38,14 @@ export default function MeClient({ initial }: { initial?: Me }) {
   return (
     <FieldShell title="Me" subtitle="Account, zones, and install">
       {error ? <ErrorBanner>{error}</ErrorBanner> : null}
+      <section className="mb-4 flex min-w-0 items-center gap-3 rounded-2xl bg-[#0f172a] p-4 text-white">
+        <BrandLogo size={52} />
+        <div className="min-w-0">
+          <p className="text-[11px] uppercase tracking-[0.18em] text-[#e18f0a]">Relybricks Field</p>
+          <p className="mt-1 break-words text-base font-semibold leading-tight">Relybricks Property Management</p>
+          <p className="mt-1 break-words text-sm text-slate-300">Staff app for visits, tasks, and properties</p>
+        </div>
+      </section>
       <section className="mb-4 min-w-0 rounded-2xl border border-slate-200 bg-white p-4">
         <p className="break-words text-lg font-semibold">{me?.user.displayName ?? "Staff"}</p>
         <p className="mt-1 break-words text-sm text-slate-600">{me?.user.email ?? "—"}</p>

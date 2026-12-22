@@ -7,6 +7,7 @@ import { tenantPortalCallbackUrl } from "@/lib/resend";
 import {
   findAuthUserByEmail,
   generateTenantActionLink,
+  loadTenantInviteContext,
   sendTenantInviteEmail,
 } from "@/lib/tenants/invite";
 
@@ -100,10 +101,15 @@ export async function POST(_: Request, { params }: { params: { id: string } }) {
       .eq("id", tenant.id);
     if (tenantError) return jsonError(tenantError.message, 500);
 
+    const inviteContext = await loadTenantInviteContext(admin, tenant.id, auth.session.orgId);
     const emailResult = await sendTenantInviteEmail({
       to: email,
       tenantName: tenant.full_name,
       actionLink,
+      propertyName: inviteContext.propertyName,
+      propertyAddress: inviteContext.propertyAddress,
+      rentAmount: inviteContext.rentAmount,
+      rentDueDay: inviteContext.rentDueDay,
     });
 
     await recordAdminActivity(admin, {
