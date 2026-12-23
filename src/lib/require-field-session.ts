@@ -146,6 +146,23 @@ export async function requireOpsSession(): Promise<
   return auth;
 }
 
+export async function requireOrgAdminSession(): Promise<
+  { ok: true; session: FieldSession } | { ok: false; response: NextResponse }
+> {
+  const auth = await requireFieldSession();
+  if (!auth.ok) return auth;
+  if (auth.session.orgRole !== "org_admin") {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "Only org admins can delete tasks." },
+        { status: 403 },
+      ),
+    };
+  }
+  return auth;
+}
+
 export function publicSessionPayload(session: FieldSession) {
   return {
     user: {
@@ -157,5 +174,6 @@ export function publicSessionPayload(session: FieldSession) {
     orgRole: session.orgRole,
     isOps: session.isOps,
     isFieldPm: session.isFieldPm,
+    canDelete: session.orgRole === "org_admin",
   };
 }

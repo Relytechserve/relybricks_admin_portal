@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireFieldSession } from "@/lib/require-field-session";
 import { loadTaskForSession } from "@/lib/field/access";
+import { canDeleteTasks } from "@/lib/field/delete-task";
+import { deleteTaskRouteResponse } from "@/lib/field/delete-task-route";
 import { isUuid, jsonError, migrationHint, readJson } from "@/lib/field/http";
 import { guardTaskExecution, readOverride } from "@/lib/field/task-activity";
 import { loadFieldTaskDetail } from "@/lib/field/queries";
@@ -16,7 +18,10 @@ export async function GET(_request: Request, { params }: { params: { id: string 
   try {
     const detail = await loadFieldTaskDetail(auth.session, params.id);
     if (!detail) return jsonError("Task not found.", 404);
-    return NextResponse.json(detail);
+    return NextResponse.json({
+      ...detail,
+      canDelete: canDeleteTasks(auth.session.orgRole),
+    });
   } catch (err) {
     return jsonError(err instanceof Error ? migrationHint(err.message) : "Could not load task.", 500);
   }
@@ -94,4 +99,8 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   } catch (err) {
     return jsonError(err instanceof Error ? err.message : "Could not update task.", 500);
   }
+}
+
+export async function DELETE(_request: Request, { params }: { params: { id: string } }) {
+  return deleteTaskRouteResponse(params.id);
 }

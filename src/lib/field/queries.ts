@@ -10,6 +10,7 @@ import { loadOwnerMap } from "@/lib/field/owners";
 import { displayReuseValue } from "@/lib/field/reuse";
 import { loadActiveTenant, loadActiveTenantMap, propertyNeedsTenantHint } from "@/lib/field/tenants";
 import { loadPublishedClientReport } from "@/lib/field/client-report";
+import { canDeleteTasks } from "@/lib/field/delete-task";
 import { createServiceSupabase } from "@/lib/supabase/server";
 import { daysVacant } from "@/lib/field/dates";
 
@@ -359,6 +360,7 @@ export async function loadFieldTaskDetail(session: FieldSession, taskId: string)
     previousVisits: previousVisitRows.data ?? [],
     keys: propertyId ? keys.get(propertyId) ?? null : null,
     clientReport,
+    canDelete: canDeleteTasks(session.orgRole),
   };
 }
 
