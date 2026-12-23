@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import FieldShell, {
   CollapsiblePanel,
   ErrorBanner,
@@ -13,7 +13,7 @@ import { fieldButton, fieldCheck, fieldControl, fieldPill } from "@/components/f
 import { fieldFetch, formatWhen } from "@/lib/field/client";
 import { compressImageFile } from "@/lib/field/compress-image";
 import { BLOCK_REASONS, OVERRIDE_REASONS } from "@/lib/field/execution";
-import { KEY_HOLDER_TYPES, TASK_TYPE_LABELS, type KeyHolderType, type TaskType } from "@/lib/field/constants";
+import { KEY_HOLDER_TYPES, TASK_TYPE_LABELS, type KeyHolderType, type OrgRole, type TaskType } from "@/lib/field/constants";
 import { keysAreDirty, type KeyDraft } from "@/lib/field/keys";
 import { whatsappHref } from "@/lib/field/owners";
 import PropertyIdentity from "@/components/field/PropertyIdentity";
@@ -24,6 +24,7 @@ import InspectionForm from "@/components/field/InspectionForm";
 import { isInspectionTaskType, normalizeInspectionData, type InspectionData } from "@/lib/field/inspection-schema";
 import { PHOTO_SECTION_KEYS, validatePhotoBatch } from "@/lib/field/photo-batch";
 import type { TenantContact } from "@/lib/field/tenants";
+import DeleteTaskDialog from "@/components/tasks/DeleteTaskDialog";
 
 type ChecklistItem = {
   id: string;
@@ -100,6 +101,15 @@ type Detail = {
     publishedAt: string | null;
     visibleToOwner: boolean;
   } | null;
+  canDelete?: boolean;
+};
+
+type TaskSession = {
+  isOps: boolean;
+  isFieldPm?: boolean;
+  orgRole?: OrgRole;
+  canDelete?: boolean;
+  user: { id: string };
 };
 
 function isOwnerSummaryLabel(label: string) {
@@ -111,13 +121,12 @@ export default function TaskDetailClient({
   initialSession,
 }: {
   initialDetail?: Detail;
-  initialSession?: { isOps: boolean; isFieldPm?: boolean; user: { id: string } };
+  initialSession?: TaskSession;
 }) {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const [detail, setDetail] = useState<Detail | null>(initialDetail ?? null);
-  const [session, setSession] = useState<{ isOps: boolean; isFieldPm?: boolean; user: { id: string } } | null>(
-    initialSession ?? null,
-  );
+  const [session, setSession] = useState<TaskSession | null>(initialSession ?? null);
   const [error, setError] = useState<string | null>(null);
   const [notes, setNotes] = useState(initialDetail?.task.internal_notes ?? "");
   const [summary, setSummary] = useState(initialDetail?.task.owner_visible_summary ?? "");
@@ -165,6 +174,10 @@ export default function TaskDetailClient({
   const [uploadProgress, setUploadProgress] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<string | null>(null);
   const [reportBusy, setReportBusy] = useState<"download" | "publish" | "unpublish" | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deletedFlash, setDeletedFlash] = useState<string | null>(null);
 
   const flashSaved = useCallback((key: string) => {
     setSavedFlash(key);
@@ -178,7 +191,7 @@ export default function TaskDetailClient({
     try {
       const [data, me] = await Promise.all([
         fieldFetch<Detail>(`/api/field/tasks/${params.id}`),
-        fieldFetch<{ isOps: boolean; isFieldPm?: boolean; user: { id: string } }>("/api/field/session"),
+        fieldFetch<TaskSession>("/api/field/session"),
       ]);
       setDetail(data);
       setSession(me);
@@ -228,6 +241,24 @@ export default function TaskDetailClient({
   const needsOverride = !!session?.isOps && !!detail?.task.assignee_id && !isAssignee;
   const overrideReady = overrideOn && !!overrideReason;
   const canEdit = !closed && !unassigned && (isAssignee || (needsOverride && overrideReady));
+  const canDelete = detail?.canDelete === true || session?.canDelete === true || session?.orgRole === "org_admin";
+
+  async function deleteTask() {
+    if (!detail?.task.id || !canDelete) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await fieldFetch(`/api/field/tasks/${detail.task.id}`, { method: "DELETE" });
+      setConfirmDelete(false);
+      setDeletedFlash("Task deleted.");
+      router.push("/field/tasks");
+      router.refresh();
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Could not delete task.");
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   function overridePayload() {
     if (!needsOverride) return {};
@@ -963,7 +994,38 @@ export default function TaskDetailClient({
               ))}
             </ul>
           </CollapsiblePanel>
+
+          {canDelete ? (
+            <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+              <h2 className="font-semibold">Admin Actions</h2>
+              <p className="text-sm text-slate-600">
+                Permanently remove a task that was created by mistake. Published owner reports stay in the Owner Portal.
+              </p>
+              {deletedFlash ? <p className="text-sm text-emerald-700">{deletedFlash}</p> : null}
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteError(null);
+                  setConfirmDelete(true);
+                }}
+                className={`${fieldButton} w-full border border-red-600 bg-white text-red-700`}
+              >
+                Delete task
+              </button>
+            </section>
+          ) : null}
         </div>
+      ) : null}
+      {confirmDelete && detail ? (
+        <DeleteTaskDialog
+          title={detail.task.title}
+          busy={deleting}
+          error={deleteError}
+          onCancel={() => {
+            if (!deleting) setConfirmDelete(false);
+          }}
+          onConfirm={() => void deleteTask()}
+        />
       ) : null}
     </FieldShell>
   );

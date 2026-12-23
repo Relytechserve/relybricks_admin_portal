@@ -18,6 +18,8 @@ export default async function FieldTaskDetailPage({ params }: { params: { id: st
       initialSession={{
         isOps: session.isOps,
         isFieldPm: session.isFieldPm,
+        orgRole: session.orgRole,
+        canDelete: session.orgRole === "org_admin",
         user: { id: session.user.id },
       }}
     />
